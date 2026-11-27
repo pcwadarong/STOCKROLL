@@ -19,7 +19,7 @@ const CONTACT =
 
 const PRIVACY: LegalDocument = {
   title: 'Privacy Policy',
-  updated: 'October 11, 2026',
+  updated: 'November 27, 2026',
   other: { to: '/terms', label: 'Terms of Service' },
   sections: [
     {
