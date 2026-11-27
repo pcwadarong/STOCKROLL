@@ -220,9 +220,9 @@ fi
 
 SPA 폴백과 캐시 헤더는 에러 없이 틀린다. 없는 청크에 HTML이 200으로 오거나 `sw.js`가 캐시돼도 화면은 그대로 뜬다. 응답 헤더로 확인한다.
 
-```bash
-pnpm build && pnpm exec wrangler dev   # http://localhost:8787. 실제 배포면 BASE만 바꾼다
+로컬이면 **다른 터미널에서** `pnpm build && pnpm exec wrangler dev`를 먼저 켜 둔다(`http://localhost:8787`). 서버가 포그라운드로 떠 있어서 같은 터미널에서는 아래 curl까지 가지 않는다. 실제 배포면 `BASE`만 바꾼다.
 
+```bash
 BASE=http://localhost:8787
 JS=$(ls dist/assets | grep -E '^index-.*\.js$' | head -1)
 h() { echo "### $*"; curl -sI "$@" | grep -i -E '^HTTP|^content-type|^cache-control|^location'; }
@@ -238,6 +238,6 @@ h $BASE/manifest.webmanifest                                   # 200, no-cache
 h $BASE/assets/$JS                                             # 200, max-age=31536000, immutable
 ```
 
-실제 배포에서는 `JS`를 `curl -s $BASE/ | grep -o 'assets/index-[^"]*\.js'`로 구한다. 로컬 `dist`의 해시는 배포된 것과 다를 수 있다.
+실제 배포에서는 `JS`를 `curl -s $BASE/ | grep -o 'index-[^"]*\.js'`로 구한다. 위 명령이 앞에 `assets/`를 붙이므로 파일 이름만 뽑는다. 로컬 `dist`의 해시는 배포된 것과 다를 수 있다.
 
 > 새 배포 흐름(#32)을 로컬에서 보려면 브라우저로 `wrangler dev`를 연다. 그다음 `src/app/main.tsx`에 `document.documentElement.dataset.build = 'B'` 같은 표시를 **임시로** 넣고 `pnpm exec vite build`로 다시 빌드한다. `wrangler dev`는 바뀐 `dist`를 재시작 없이 내보낸다. 이제 앱 안에서 화면을 옮겨 `<html data-build>`가 바뀌는지 본다. 표시는 커밋 전에 지운다. 표시 없이 다시 빌드하면 해시가 같아 새 배포로 보이지 않는다.
