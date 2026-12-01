@@ -10,7 +10,7 @@
 
 - **셀프 리뷰**: 아래 검사표로 diff를 본다. 품질 문제는 코멘트로 남기지 않고 직접 고친다. 코멘트는 고른 이유와 트레이드오프에만 단다
 - **받은 리뷰**: `AGENTS.md` §5의 세 갈래로 나눠 먼저 보여주고, 확인받은 뒤 고친다. 넘기는 항목에는 이유를 답글로 단다
-- **계정**: 쓰기 전에 `env -u GITHUB_TOKEN gh api user --jq .login`이 `pcwadarong`인지 본다. 다르거나 `gh`가 없으면 코멘트를 달지 않고 초안만 보여준다
+- **계정**: 확인과 쓰기 모두 `env -u GITHUB_TOKEN gh`로 한다. 쓰기 전에 `env -u GITHUB_TOKEN gh api user --jq .login`이 `pcwadarong`인지 본다. 다르거나 `gh`가 없으면 코멘트를 달지 않고 초안만 보여준다
 
 ## 셀프 리뷰: 품질 검사표
 
