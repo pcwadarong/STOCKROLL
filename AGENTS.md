@@ -116,7 +116,7 @@ STOCKROLL은 Lightroom 보정 이후 단계를 맡는 **개인용 사진 프레�
 - `gh`는 `env -u GITHUB_TOKEN gh`로 실행한다(개인 계정 `pcwadarong`).
 - 스키마 변경은 `supabase/migrations/`에 새 파일로. 적용된 마이그레이션을 고치지 않는다.
 - **`main`에 머지하면 Supabase가 마이그레이션을 실제 프로젝트에 바로 적용한다**(GitHub 연동, `Supabase Preview` 체크). 그래서 마이그레이션이 든 PR은 사용자 확인 없이 머지하지 않고, 기존 행을 바꾸는 `update`는 되돌릴 수 없는 값을 덮어쓰지 않는지 본다. **SQL Editor로 스키마를 직접 바꾸지 않는다** — 적용 기록이 남지 않아 다음 배포가 같은 문을 다시 돌리다 실패한다.
-- AI 리뷰(Codex, CodeRabbit)는 ✅ 반영 / 🤔 사용자 확인 / ❌ 이유를 달고 넘김으로 나눈다(`follow-review` 스킬). CodeRabbit 무료 한도에 걸리면 한도가 풀린 뒤 PR에 `@coderabbitai review`를 남긴다.
+- AI 리뷰(Codex, CodeRabbit)는 ✅ 반영 / 🤔 사용자 확인 / ❌ 이유를 달고 넘김으로 나눈다(`pr-follow-review` 스킬). CodeRabbit 무료 한도에 걸리면 한도가 풀린 뒤 PR에 `@coderabbitai review`를 남긴다.
 - 커밋·푸시·PR·마이그레이션 적용·의존성 제거는 실행 전에 사용자에게 확인한다.
 
 ## 6. 접근성

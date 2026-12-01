@@ -7,8 +7,10 @@
 | 화면·컴포넌트 구현 | `component` (+ SEED 사용법·설치·진단은 `seed-design`) |
 | 코드 점검·리팩터   | `code-quality`                                        |
 | 테스트 작성        | `test-strategy`                                       |
-| 커밋·PR            | `pr-workflow` → `self-review` → `follow-review`       |
+| 커밋·PR            | `pr-workflow` → `pr-self-review` → `pr-follow-review` |
 | 새 스킬 추가       | `skill-creator`                                       |
+
+`pr-self-review`·`pr-follow-review`는 전역 스킬이다. 없으면 [.claude/review-profile.md](.claude/review-profile.md)의 "전역 스킬이 없는 환경"을 따른다.
 
 SEED 컴포넌트 API·토큰은 기억으로 쓰지 않는다. `seed-docs` MCP(`.mcp.json`)나 `https://seed-design.io/react/llms.txt`에서 확인한다.
 
