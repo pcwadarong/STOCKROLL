@@ -68,6 +68,11 @@ const read = async (response: Response | Promise<Response>): Promise<any> => {
   return answer.json();
 };
 
+const filesOf = async (userId: string, recipeId: string) => {
+  const { objects } = await env.PHOTOS!.list({ prefix: `${userId}/${recipeId}` });
+  return objects.map(({ key }) => key);
+};
+
 const recipe = (name: string) => ({ name, system: 'fujifilm', state: 'active' });
 
 /**
@@ -322,7 +327,7 @@ describe('records', () => {
     await read(send(ann, 'DELETE', `records/recipes/${id}`));
     const left = { field: 'recipeId', values: [id] };
     expect(await read(send(ann, 'POST', 'records/recipe_versions/where', left))).toEqual([]);
-    expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).toBeNull();
+    expect(await filesOf('ann', id)).toEqual([]);
   });
 });
 
@@ -432,14 +437,14 @@ describe('recipe photos', () => {
     expect((await send(ann, 'PUT', `recipe-photos/${id}`, large, AS_JPEG)).status).toBe(413);
     const text = new TextEncoder().encode('<script>');
     expect((await send(ann, 'PUT', `recipe-photos/${id}`, text, AS_JPEG)).status).toBe(415);
-    expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).toBeNull();
+    expect(await filesOf('ann', id)).toEqual([]);
   });
 
   it('when the address of a delete is not a recipe, the photo must stay', async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Kept')));
     await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
     expect((await send(ann, 'DELETE', `records/recipes/${id}/extra`)).status).toBe(404);
-    expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).not.toBeNull();
+    expect(await filesOf('ann', id)).toHaveLength(1);
   });
 
   it('when deleting a recipe fails halfway, what is left must not point at a missing photo', async () => {
@@ -455,6 +460,72 @@ describe('recipe photos', () => {
       await env.DB!.prepare('drop trigger block_delete').run();
     }
     expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBeNull();
+  });
+
+  it('when a photo is replaced and removed at once, the recipe must never point at a missing file', async () => {
+    const next = new Uint8Array([...JPEG, 9]);
+    const change = {
+      PUT: (id: string, bindings = env) =>
+        send(ann, 'PUT', `recipe-photos/${id}`, next, AS_JPEG, bindings),
+      DELETE: (id: string, bindings = env) =>
+        send(ann, 'DELETE', `recipe-photos/${id}`, undefined, {}, bindings),
+    };
+    for (const [first, second] of [
+      ['PUT', 'DELETE'],
+      ['DELETE', 'PUT'],
+      ['PUT', 'PUT'],
+    ] as const) {
+      const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Raced')));
+      await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+      const racing = interrupted(/^update recipes set photo_path/, () => read(change[second](id)));
+      await read(change[first](id, racing));
+
+      const { photoPath } = await read(send(ann, 'GET', `records/recipes/${id}`));
+      expect(await filesOf('ann', id)).toEqual(photoPath ? [`ann/${photoPath}.jpg`] : []);
+    }
+  });
+
+  it('when the recipe is deleted during an upload, no file must be left behind', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Vanished')));
+    const racing = interrupted(/^update recipes set photo_path/, () =>
+      read(send(ann, 'DELETE', `records/recipes/${id}`)),
+    );
+    const upload = await send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG, racing);
+    expect(upload.status).toBe(404);
+    expect(await filesOf('ann', id)).toEqual([]);
+  });
+
+  it('when a photo is added while its recipe is being deleted, it must go too', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Late photo')));
+    const racing = interrupted(/^delete from recipes/, () =>
+      read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG)),
+    );
+    await read(send(ann, 'DELETE', `records/recipes/${id}`, undefined, {}, racing));
+    expect(await filesOf('ann', id)).toEqual([]);
+  });
+
+  it('when the file cannot be deleted, removing the photo must fail and stay possible', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Stuck')));
+    const { photoPath } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const PHOTOS = new Proxy(env.PHOTOS!, {
+      get: (bucket, key) =>
+        key === 'delete' ? () => Promise.reject(new Error('down')) : Reflect.get(bucket, key),
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await send(
+      ann,
+      'DELETE',
+      `recipe-photos/${id}`,
+      undefined,
+      {},
+      { ...env, PHOTOS },
+    );
+    vi.restoreAllMocks();
+    expect(failed.status).toBe(500);
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBe(photoPath);
+
+    await read(send(ann, 'DELETE', `recipe-photos/${id}`));
+    expect(await filesOf('ann', id)).toEqual([]);
   });
 
   it('when a photo is shown again, it must be checked with the server and not sent twice', async () => {

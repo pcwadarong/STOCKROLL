@@ -2,7 +2,7 @@ import { type AuthEnv, createAuth, hasAuth } from './auth';
 import type { Env } from './env';
 import { HttpError, json } from './http';
 import { logRequest } from './log';
-import { handleRecipePhotos, removePhoto } from './recipe-photos';
+import { handleRecipePhotos, removePhoto, sweepPhotos } from './recipe-photos';
 import { handleRecords } from './records';
 
 /** Answers a request about the records or photos of a signed-in account. */
@@ -20,7 +20,9 @@ const serve = async (
       request.method === 'DELETE' && table === 'recipes' && id && rest.length === 0;
     if (deletesRecipe && env.PHOTOS)
       await removePhoto({ db: env.DB, photos: env.PHOTOS }, userId, id);
-    return json(await handleRecords(request, path, env.DB, userId));
+    const answer = await handleRecords(request, path, env.DB, userId);
+    if (deletesRecipe && env.PHOTOS) await sweepPhotos(env.PHOTOS, userId, id);
+    return json(answer);
   }
   if (area === 'recipe-photos') {
     if (!env.PHOTOS) throw new HttpError(503, 'Photo storage is not set up on this deployment');
