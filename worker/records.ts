@@ -4,18 +4,21 @@ import { HttpError } from './http';
 import { searchText, searchWords } from './search';
 import { columnOf, kindOf, type Table, TABLES } from './tables';
 
-type Values = Record<string, unknown>;
+export type Values = Record<string, unknown>;
 type Sql = { text: string; params: unknown[] };
 
 /** A table together with the account whose records are being reached. */
 type Scope = { db: D1Database; name: string; table: Table; userId: string };
 
-const isObject = (value: unknown): value is Values =>
+/** Tells a JSON object from everything else a request can hold. */
+export const isObject = (value: unknown): value is Values =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const invalid = (field: string) => new HttpError(400, `Invalid value for ${field}`);
+/** The answer to a value that cannot be stored. `field` must be a known name, never request text. */
+export const invalid = (field: string) => new HttpError(400, `Invalid value for ${field}`);
 
-const toDb = (table: Table, field: string, value: unknown) => {
+/** Turns a field's value into what its column holds, refusing a value of another kind. */
+export const toDb = (table: Table, field: string, value: unknown) => {
   if (value === null) return null;
   switch (kindOf(table, field)) {
     case 'text':
@@ -175,13 +178,14 @@ const writable = (table: Table, draft: Values) =>
     }),
   );
 
-const withSearchText = (table: Table, row: Values): Values =>
+/** The column a row is searched by, for the tables that have one. `row` is named by column. */
+export const withSearchText = (table: Table, row: Values): Values =>
   table.searched
     ? { search_text: searchText(table.searched.map(field => row[columnOf(field)])) }
     : {};
 
 /** Turns a refused write into an answer. The database's own message names columns, so it stays here. */
-const writing = async <T>(write: () => Promise<T>) => {
+export const writing = async <T>(write: () => Promise<T>) => {
   try {
     return await write();
   } catch (error) {
@@ -248,7 +252,8 @@ const remove = async (scope: Scope, id: string) => {
   return { id };
 };
 
-const readBody = async (request: Request): Promise<Values> => {
+/** Reads a request's body, which has to be a JSON object. */
+export const readBody = async (request: Request): Promise<Values> => {
   const body: unknown = await request.json().catch(() => undefined);
   if (!isObject(body)) throw new HttpError(400, 'Expected a JSON object');
   return body;

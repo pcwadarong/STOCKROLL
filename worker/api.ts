@@ -1,6 +1,7 @@
 import { type AuthEnv, createAuth, hasAuth } from './auth';
 import type { Env } from './env';
 import { HttpError, json } from './http';
+import { handleImport } from './import';
 import { logRequest } from './log';
 import { handleRecipePhotos, removePhoto } from './recipe-photos';
 import { handleRecords } from './records';
@@ -22,6 +23,8 @@ const serve = async (
       await removePhoto({ db: env.DB, photos: env.PHOTOS }, userId, id);
     return json(await handleRecords(request, path, env.DB, userId));
   }
+  if (area === 'import' && path.length === 0)
+    return json(await handleImport(request, env.DB, userId));
   if (area === 'recipe-photos') {
     if (!env.PHOTOS) throw new HttpError(503, 'Photo storage is not set up on this deployment');
     return handleRecipePhotos(request, path, { db: env.DB, photos: env.PHOTOS }, userId);

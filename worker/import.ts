@@ -1,0 +1,133 @@
+import type { D1Database } from '@cloudflare/workers-types';
+
+import { HttpError } from './http';
+import { invalid, isObject, readBody, toDb, type Values, withSearchText, writing } from './records';
+import { columnOf, type Table, TABLES } from './tables';
+
+/**
+ * Gives a record from a browser its id in this account. The same record always gets the same one,
+ * so an import repeated after a lost answer finds it already there. The browser's own id is never
+ * used: another account may hold it, when two people signed in on one device.
+ */
+const idFor = async (userId: string, table: string, id: string) => {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify([userId, table, id])),
+  );
+  const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+};
+
+/** Keeps when a record was made, which lists are ordered by. Never later than now. */
+const madeAt = (value: unknown, now: string) => {
+  const time = typeof value === 'string' ? Date.parse(value) : NaN;
+  if (!Number.isFinite(time)) return now;
+  const text = new Date(time).toISOString();
+  return text < now ? text : now;
+};
+
+const rowsOf = (records: Values, table: string) => {
+  const rows = records[table] ?? [];
+  if (!Array.isArray(rows)) throw invalid(table);
+  return rows.map((row: unknown) => {
+    if (!isObject(row) || typeof row.id !== 'string') throw invalid(table);
+    return row as Values & { id: string };
+  });
+};
+
+/** Points a record at the new ids of the recipes it names. */
+const relinked = (row: Values, recipeIds: ReadonlyMap<string, string>): Values => {
+  const swap = (value: unknown) => recipeIds.get(value as string) ?? value;
+  return {
+    ...row,
+    ...('recipeId' in row && { recipeId: swap(row.recipeId) }),
+    ...(isObject(row.slots) && {
+      slots: Object.fromEntries(
+        Object.entries(row.slots).map(([slot, value]) => [slot, swap(value)]),
+      ),
+    }),
+  };
+};
+
+/** The row as its columns hold it. Fields the table no longer has are passed over. */
+const toRow = (table: Table, record: Values, id: string, userId: string, now: string): Values => {
+  const values = Object.fromEntries(
+    Object.keys(table.fields).map(field => [
+      columnOf(field),
+      toDb(table, field, record[field] ?? null),
+    ]),
+  );
+  return {
+    ...values,
+    ...withSearchText(table, values),
+    id,
+    user_id: userId,
+    created_at: madeAt(record.createdAt, now),
+    updated_at: now,
+  };
+};
+
+/**
+ * Serves `POST /api/import`: adds the records a visitor made before signing in, all of them or
+ * none. An account that has records of its own is left alone unless the user agreed, because the
+ * records in a browser may be someone else's.
+ * @param request `{ records: { [table]: rows }, addToExisting }`
+ * @param db database
+ * @param userId account from the session — never from the request
+ * @returns `{ imported: false }` when the account is not empty and the user has to be asked
+ * @throws HttpError when a record is not acceptable; nothing is stored then
+ */
+export const handleImport = async (request: Request, db: D1Database, userId: string) => {
+  if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+  const { records, addToExisting } = await readBody(request);
+  if (!isObject(records)) throw invalid('records');
+
+  const recipeIds = new Map(
+    await Promise.all(
+      rowsOf(records, 'recipes').map(
+        async ({ id }) => [id, await idFor(userId, 'recipes', id)] as const,
+      ),
+    ),
+  );
+  const now = new Date().toISOString();
+  const tables = await Promise.all(
+    Object.entries(TABLES).map(async ([name, table]) => ({
+      name,
+      rows: await Promise.all(
+        rowsOf(records, name).map(async row =>
+          toRow(table, relinked(row, recipeIds), await idFor(userId, name, row.id), userId, now),
+        ),
+      ),
+    })),
+  );
+
+  if (addToExisting !== true) {
+    // Records of this very import do not count: they are there when its first answer was lost.
+    const others = await db.batch<{ other: number }>(
+      tables.map(({ name, rows }) =>
+        db
+          .prepare(
+            `select exists (select 1 from ${name} where user_id = ? and id not in (select value from json_each(?))) as other`,
+          )
+          .bind(userId, JSON.stringify(rows.map(row => row.id))),
+      ),
+    );
+    if (others.some(({ results }) => results[0]?.other === 1)) return { imported: false };
+  }
+
+  // One statement per table, however many rows: D1 limits the statements of a request. A batch is
+  // one transaction, and `TABLES` lists recipes before the versions that refer to them.
+  const inserts = tables.flatMap(({ name, rows }) => {
+    if (!rows[0]) return [];
+    const columns = Object.keys(rows[0]);
+    return db
+      .prepare(
+        `insert into ${name} (${columns.join(', ')})
+         select ${columns.map(column => `json_extract(value, '$.${column}')`).join(', ')}
+         from json_each(?) where true on conflict (id) do nothing`,
+      )
+      .bind(JSON.stringify(rows));
+  });
+  if (inserts.length > 0) await writing(() => db.batch(inserts));
+  return { imported: true };
+};
