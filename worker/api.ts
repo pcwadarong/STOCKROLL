@@ -1,6 +1,7 @@
 import { createAuth, hasAuth } from './auth';
 import type { Env } from './env';
 import { HttpError, json } from './http';
+import { logRequest } from './log';
 import { deletePhotoFile, handleRecipePhotos } from './recipe-photos';
 import { handleRecords } from './records';
 
@@ -45,11 +46,18 @@ const route = async (request: Request, env: Env): Promise<Response> => {
  * @returns the answer; a failure is `{ error }` with a matching status
  */
 export const handleApi = async (request: Request, env: Env): Promise<Response> => {
+  const startedAt = Date.now();
   try {
-    return await route(request, env);
+    const response = await route(request, env);
+    logRequest(request, response, startedAt);
+    return response;
   } catch (error) {
-    if (error instanceof HttpError) return json({ error: error.message }, error.status);
-    console.error(error);
-    return json({ error: 'Something went wrong' }, 500);
+    const expected = error instanceof HttpError;
+    // The line below only says that it failed. The stack is what tells where.
+    if (!expected) console.error(error);
+    const message = expected ? error.message : 'Something went wrong';
+    const response = json({ error: message }, expected ? error.status : 500);
+    logRequest(request, response, startedAt, message);
+    return response;
   }
 };

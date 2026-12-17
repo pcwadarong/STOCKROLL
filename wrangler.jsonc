@@ -24,6 +24,12 @@
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "stockroll-recipe-photos" }],
   // The public address. Google sign-in needs its callback registered for this exact host.
   "routes": [{ "pattern": "stockroll.app", "custom_domain": true }],
+  // worker/log.ts writes one line per API request. Cloudflare's own invocation logs stay off: they
+  // keep request headers, and the address Google sends people back to carries a sign-in code.
+  "observability": {
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+  },
   "workers_dev": true,
   "preview_urls": true,
   // Required for Worker Previews (one per pull request). Previews do not get the bindings above, so
