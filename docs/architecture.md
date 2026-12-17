@@ -364,18 +364,20 @@ recipes.photo_path = '{recipe_id}/{버전}'   → <img src="/api/recipe-photos/{
 
 ### 링크 미리보기·검색
 
-| 결정                                          | 왜                                                                                                                                    |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `public/og.png`(1200×800), 글자는 가운데 띠에 | 서비스마다 1.91:1로 잘라 쓴다. 위아래가 잘려도 워드마크가 남는다                                                                      |
-| 글자를 Anton 윤곽선(path)으로 그림            | 렌더링 환경에 폰트가 없어도 같다. `icon.svg`와 같은 방식. 생성 스크립트는 저장소에 없다                                               |
-| `og:image`는 절대 URL(`stockroll.app`)        | 크롤러는 상대 경로를 풀지 못한다. 프리뷰 배포 링크도 프로덕션 이미지를 보여 준다. 주소가 바뀌면 `og:url`, JSON-LD `url`도 함께 바꾼다 |
-| `google-site-verification` 메타 태그          | OAuth 브랜딩 인증에 소유 확인이 필요하다. `vercel.app` 주소의 소유 확인이다. `stockroll.app`은 DNS 방식으로 다시 확인한다             |
+| 결정                                          | 왜                                                                                                                                                                                  |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `public/og.png`(1200×800), 글자는 가운데 띠에 | 서비스마다 1.91:1로 잘라 쓴다. 위아래가 잘려도 워드마크가 남는다                                                                                                                    |
+| 글자를 Anton 윤곽선(path)으로 그림            | 렌더링 환경에 폰트가 없어도 같다. `icon.svg`와 같은 방식. 생성 스크립트는 저장소에 없다                                                                                             |
+| `og:image`는 절대 URL(`stockroll.app`)        | 크롤러는 상대 경로를 풀지 못한다. 프리뷰 배포 링크도 프로덕션 이미지를 보여 준다. 주소가 바뀌면 `og:url`, JSON-LD `url`도 함께 바꾼다                                               |
+| `google-site-verification` 메타 태그          | OAuth 브랜딩 인증에 소유 확인이 필요하다. `stockroll.app`은 Cloudflare DNS의 TXT 레코드로 확인했다. **그 레코드를 지우면 확인이 풀린다.** 이 태그는 예전 `vercel.app` 주소의 것이다 |
 
 ## 10. 운영
 
 | 무엇              | 어떻게 돌아가나                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 배포              | Cloudflare Workers Builds(Git 연동). `main` 머지 → `pnpm run deploy`(마이그레이션 적용 후 배포) → 프로덕션(`stockroll.app`, `wrangler.jsonc`의 `routes`). 다른 브랜치 push → `npx wrangler preview` → Worker Preview(`<브랜치>-stockroll.<계정>.workers.dev`)가 PR 코멘트로 달린다. workers.dev 프리뷰에는 `X-Robots-Tag: noindex`가 자동으로 붙는다. GitHub Actions(`pr-checks.yml`)는 lint·타입·테스트·빌드만 한다 |
+| `www`             | 저장소가 아니라 Cloudflare 대시보드에 있다. DNS에 `www`(A `192.0.2.1`, 프록시 켬), Rules에 `https://www.stockroll.app/*` → `https://stockroll.app/${1}`(301). **요청 URL을 `http*://www.*`로 넓히지 않는다.** Google이 돌려보내는 주소 안의 `https://www.googleapis.com`까지 걸려 로그인이 깨진다                                                                                                                    |
+| 예전 주소         | `stockroll.vercel.app`은 새 주소의 같은 경로로 넘긴다. Vercel에 올린 파일은 `old-address` 브랜치에 있고, 리디렉션과 예전 서비스워커를 지우는 `sw.js`뿐이다. **Vercel 프로젝트는 지우지 않는다.** GitHub 연결은 끊어 둔다. 연결하면 PR마다 Vercel 빌드가 실패로 뜨고, 배포 브랜치가 `main`이면 API 없는 앱이 예전 주소에 올라간다. 고칠 일이 있을 때만 배포 브랜치를 `old-address`로 두고 연결한다                    |
 | 비밀 값           | `BETTER_AUTH_SECRET`·`GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`. 프로덕션은 `pnpm exec wrangler secret put <이름>`, 로컬은 `.dev.vars`(gitignore). 저장소와 `VITE_` 변수에는 넣지 않는다 — `VITE_` 값은 번들에 박혀 공개된다. 빌드 변수는 없다                                                                                                                                                                        |
 | 로컬 개발         | `pnpm dev`(화면, 5173)와 `pnpm dev:api`(Worker·D1·R2, 8787)를 같이 켠다. 5173의 `/api`가 8787로 넘어간다. 배포와 같은 모양은 `pnpm build` 뒤 8787을 바로 연다(서비스워커 포함). `dev:api`의 `--local-upstream localhost:5173`을 빼면 `wrangler dev`가 주소를 `routes`의 `stockroll.app`으로 바꿔 넘겨서, 로컬에서 로그인해도 실제 사이트로 돌아간다                                                                  |
 | 로그              | Cloudflare 대시보드 → Workers & Pages → `stockroll` → Observability. `worker/log.ts`가 API 요청마다 한 줄(메서드·경로·상태·걸린 시간·실패 이유)을 남긴다. **계정·주소의 `?` 뒤·헤더·기록 내용은 남기지 않는다**(처리방침에 적은 약속). Cloudflare의 자동 요청 로그는 헤더를 담아서 껐다. 실시간은 `pnpm exec wrangler tail stockroll`                                                                                |
