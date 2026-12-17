@@ -15,7 +15,12 @@ export default defineConfig({
       includeAssets: ['apple-touch-icon.png'],
       // Caption fonts are drawn on a canvas, which silently falls back to another face when the
       // file is missing. Precache them so an installed app exports the same lettering offline.
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2}'],
+        // The service worker answers page visits with the app itself. Google's sign-in comes back
+        // as a page visit to /api/auth/callback/google, which has to reach the server.
+        navigateFallbackDenylist: [/^\/api\//],
+      },
       manifest: {
         name: 'STOCKROLL',
         short_name: 'STOCKROLL',
@@ -37,5 +42,8 @@ export default defineConfig({
     }),
   ],
   resolve: { tsconfigPaths: true },
+  // The backend runs beside the dev server: `pnpm dev:api`. It builds Google's return address from
+  // the address it was asked at, so the dev server's own address is passed on.
+  server: { proxy: { '/api': { target: 'http://localhost:8787', changeOrigin: false } } },
   test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.ts'] },
 });

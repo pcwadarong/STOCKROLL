@@ -23,7 +23,7 @@ export const SignInGate = ({ what, children }: { what: string; children: ReactNo
   return (
     <Panel>
       <EmptyState
-        title="Sign in required"
+        title={state.status === 'unreachable' ? 'Could not connect' : 'Sign in required'}
         action={
           state.status === 'signed-out' && (
             <Button variant="primary" onClick={() => void signInWithGoogle()}>
@@ -32,9 +32,11 @@ export const SignInGate = ({ what, children }: { what: string; children: ReactNo
           )
         }
       >
-        {state.status === 'unavailable'
-          ? `Sign-in is not set up on this build, so ${what} are unavailable.`
-          : `${subject} are saved to your account. Sign in to register and use them. Framing a photo works without an account.`}
+        {state.status === 'unreachable'
+          ? `${subject} are kept online. Check your connection; framing a photo works without one.`
+          : state.status === 'unavailable'
+            ? `Sign-in is not set up on this build, so ${what} are unavailable.`
+            : `${subject} are saved to your account. Sign in to register and use them. Framing a photo works without an account.`}
       </EmptyState>
       {error && <ErrorText>{error}</ErrorText>}
     </Panel>

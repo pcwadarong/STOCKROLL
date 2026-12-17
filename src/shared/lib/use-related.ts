@@ -13,8 +13,7 @@ const RETRY_DELAY_MS = 1500;
  * @param collection the record store to read from
  * @param field the field to look the values up in, e.g. `id` or `recipeId`
  * @param values the values the list needs right now
- * @param chunk how many values go into one request. Keep `chunk × records per value` under the
- *   API's 1,000-row limit, or the answer is cut short without an error
+ * @param chunk how many values go into one request
  * @returns the records read so far and whether every value has been answered
  */
 export const useRelated = <T extends Row>(

@@ -9,12 +9,12 @@ import * as css from './AccountMenu.css';
 /**
  * Sign-in entry point for the title bar.
  * Shows a Google sign-in button when signed out, and the account email with a sign-out button
- * when signed in. Renders nothing when Supabase is not configured or the session is still loading.
+ * when signed in. Renders nothing while the session is unknown or when there are no accounts.
  */
 export const AccountMenu = () => {
   const { state, error, signInWithGoogle, signOut } = useSession();
 
-  if (state.status === 'unavailable' || state.status === 'loading') return null;
+  if (state.status !== 'signed-in' && state.status !== 'signed-out') return null;
 
   return (
     <div className={css.root}>

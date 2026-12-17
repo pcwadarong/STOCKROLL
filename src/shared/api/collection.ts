@@ -1,7 +1,5 @@
-import { toCamel, toSnake } from '../lib/case';
-import { likePattern, searchWords } from '../lib/search';
-
-import { supabase } from './supabase';
+import { ApiError, callApi } from './client';
+import { markSignedOut, readSession } from './session';
 
 export type Row = { id: string };
 export type Draft<T extends Row> = Omit<T, 'id'> & { id?: string };
@@ -30,8 +28,8 @@ export type Collection<T extends Row> = {
   list: () => Promise<T[]>;
   /**
    * Reads one stretch of a narrowed, ordered list, with the number of records that match in all.
-   * Empty when signed out. A stretch that starts past the last match comes back empty with a
-   * total of 0 — read from the start again to learn the real total.
+   * Empty when signed out. A stretch that starts past the last match comes back empty, with the
+   * real total.
    */
   page: (query: ListQuery) => Promise<{ rows: T[]; total: number }>;
   /** Counts the records that hold the given values, without reading them. 0 when signed out. */
@@ -46,109 +44,68 @@ export type Collection<T extends Row> = {
   remove: (id: string) => Promise<void>;
 };
 
-/** PostgREST's code for a requested range that begins after the last row. */
-const PAST_THE_END = 'PGRST103';
+const isSignedIn = async () => (await readSession()).status === 'signed-in';
 
-/** Postgres's code for text that cannot be read as the column's type, here a uuid. */
-const NOT_AN_ID = '22P02';
-
-/** The API returns at most this many rows per request, so reading everything takes several. */
-const CHUNK = 1000;
-
-// Computed by the database (supabase/migrations). They come back with every row, and Postgres
-// rejects a write that names them, so they are left out of what is saved.
-const DERIVED = ['searchText', 'listRank'];
-
-const column = (field: string) => Object.keys(toSnake({ [field]: null }))[0]!;
-
-const hasSession = async () =>
-  supabase ? (await supabase.auth.getSession()).data.session !== null : false;
+/** Calls the server, noticing when the session has ended since it was read. */
+const call: typeof callApi = async (path, init) => {
+  try {
+    return await callApi(path, init);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) markSignedOut();
+    throw error;
+  }
+};
 
 /**
- * Creates a record store for one Supabase table. Row-level security limits records to their owner.
- * Records exist only for signed-in users: there is no device-local copy, so a signed-out visitor
- * sees an empty list and cannot save.
- * @param table Postgres table name
+ * Creates a record store for one table. The server limits records to their owner
+ * (`worker/records.ts`). Records exist only for signed-in users: there is no device-local copy, so
+ * a signed-out visitor sees an empty list and cannot save.
+ * @param table table name as the server knows it
  * @returns read, save and remove operations
  */
-export const createCollection = <T extends Row>(table: string): Collection<T> => ({
-  list: async () => {
-    if (!supabase || !(await hasSession())) return [];
-    const rows: T[] = [];
-    // `id` settles the order of records created in the same instant, so no row is read twice or
-    // skipped between two requests.
-    for (let from = 0; ; from += CHUNK) {
-      const { data, error } = await supabase
-        .from(table)
-        .select('*')
-        .order('created_at')
-        .order('id')
-        .range(from, from + CHUNK - 1);
-      if (error) throw new Error(error.message);
-      rows.push(...data.map(row => toCamel(row) as T));
-      if (data.length < CHUNK) return rows;
-    }
-  },
+export const createCollection = <T extends Row>(table: string): Collection<T> => {
+  const base = `records/${table}`;
+  const one = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
-  page: async ({ filters = {}, search = '', order, from, to }) => {
-    if (!supabase || !(await hasSession())) return { rows: [], total: 0 };
-    let query = supabase.from(table).select('*', { count: 'exact' });
-    for (const [field, value] of Object.entries(filters)) query = query.eq(column(field), value);
-    for (const word of searchWords(search)) query = query.like('search_text', likePattern(word));
-    for (const { column: field, descending } of order)
-      query = query.order(column(field), { ascending: !descending });
-    // Same tie-break as `list`, so a step never repeats or drops a row.
-    const { data, error, count } = await query.order('id').range(from, to);
-    // Asking for a stretch that starts past the last match is an error to the API, not an empty
-    // answer. It happens when records were deleted elsewhere after the list was read.
-    if (error?.code === PAST_THE_END) return { rows: [], total: 0 };
-    if (error) throw new Error(error.message);
-    return { rows: data.map(row => toCamel(row) as T), total: count ?? data.length };
-  },
+  return {
+    list: async () => ((await isSignedIn()) ? call<T[]>(base) : []),
 
-  count: async (filters = {}) => {
-    if (!supabase || !(await hasSession())) return 0;
-    let query = supabase.from(table).select('id', { count: 'exact', head: true });
-    for (const [field, value] of Object.entries(filters)) query = query.eq(column(field), value);
-    const { error, count } = await query;
-    if (error) throw new Error(error.message);
-    return count ?? 0;
-  },
+    page: async query =>
+      (await isSignedIn())
+        ? call<{ rows: T[]; total: number }>(`${base}/page`, { method: 'POST', body: query })
+        : { rows: [], total: 0 },
 
-  get: async id => {
-    if (!supabase || !(await hasSession())) return null;
-    const { data, error } = await supabase.from(table).select('*').eq('id', id).maybeSingle();
-    // An id that is not an id at all (a mistyped address) names no record, like any unknown id.
-    if (error?.code === NOT_AN_ID) return null;
-    if (error) throw new Error(error.message);
-    return data ? (toCamel(data) as T) : null;
-  },
+    count: async filters => {
+      if (!(await isSignedIn())) return 0;
+      const body = { filters };
+      return (await call<{ total: number }>(`${base}/count`, { method: 'POST', body })).total;
+    },
 
-  where: async (field, values) => {
-    if (!supabase || values.length === 0 || !(await hasSession())) return [];
-    const { data, error } = await supabase.from(table).select('*').in(column(field), values);
-    if (error) throw new Error(error.message);
-    return data.map(row => toCamel(row) as T);
-  },
+    get: async id => {
+      if (!(await isSignedIn())) return null;
+      try {
+        return await call<T>(one(id));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
 
-  save: async draft => {
-    if (!supabase || !(await hasSession())) throw new Error('Sign in to save records');
+    where: async (field, values) =>
+      values.length > 0 && (await isSignedIn())
+        ? call<T[]>(`${base}/where`, { method: 'POST', body: { field, values } })
+        : [],
 
-    const { id, ...values } = draft;
-    const payload = toSnake(
-      Object.fromEntries(Object.entries(values).filter(([key]) => !DERIVED.includes(key))),
-    );
-    const query = id
-      ? supabase.from(table).update(payload).eq('id', id)
-      : supabase.from(table).insert(payload);
-    const { data, error } = await query.select().single();
-    if (error) throw new Error(error.message);
-    return toCamel(data) as T;
-  },
+    save: async ({ id, ...values }) => {
+      if (!(await isSignedIn())) throw new Error('Sign in to save records');
+      return id
+        ? call<T>(one(id), { method: 'PATCH', body: values })
+        : call<T>(base, { method: 'POST', body: values });
+    },
 
-  remove: async id => {
-    if (!supabase || !(await hasSession())) throw new Error('Sign in to delete records');
-    const { error } = await supabase.from(table).delete().eq('id', id);
-    if (error) throw new Error(error.message);
-  },
-});
+    remove: async id => {
+      if (!(await isSignedIn())) throw new Error('Sign in to delete records');
+      await call(one(id), { method: 'DELETE' });
+    },
+  };
+};

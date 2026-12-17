@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { Collection, Row } from '../api/collection';
-import { onAuthChange } from '../api/supabase';
+import { onAuthChange } from '../api/session';
 
 /**
  * Reads one record by id, for a screen that shows or edits it.

@@ -64,15 +64,14 @@ export const copyRecipeText = (recipe: Recipe, settings: RecipeSettings) =>
   navigator.clipboard.writeText(formatRecipeText(recipe.name, systemOf(recipe), settings));
 
 /**
- * Loads a recipe's example photo for drawing on a canvas. It is fetched rather than set on an
- * `<img>`: a cross-origin image drawn that way taints the canvas and it could no longer be
- * encoded. The caller closes the bitmap when it is done with it.
- * @param path storage path of the photo, if the recipe has one
+ * Loads a recipe's example photo for drawing on a canvas. The caller closes the
+ * bitmap when it is done with it.
+ * @param path the recipe's `photoPath`
  * @returns the decoded photo, or undefined when the recipe has none
  * @throws when the photo cannot be loaded
  */
 export const loadRecipePhoto = async (path: string | null | undefined) => {
-  const url = await recipePhotoUrl(path);
+  const url = recipePhotoUrl(path);
   if (!url) return undefined;
   const response = await fetch(url);
   if (!response.ok) throw new Error('The example photo could not be loaded');

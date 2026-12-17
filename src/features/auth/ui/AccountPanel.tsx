@@ -39,7 +39,9 @@ export const AccountPanel = () => {
         <Text as="p" textStyle="t4Regular" color="fg.neutralMuted">
           {state.status === 'unavailable'
             ? 'Sign-in is not set up on this build.'
-            : 'Gear, films and recipes are saved to your account. Framing a photo works without one.'}
+            : state.status === 'unreachable'
+              ? 'Could not connect. Check your connection; framing a photo works without one.'
+              : 'Gear, films and recipes are saved to your account. Framing a photo works without one.'}
         </Text>
       )}
       {error && <ErrorText>{error}</ErrorText>}

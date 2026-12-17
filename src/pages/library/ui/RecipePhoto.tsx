@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   type Recipe,
@@ -25,32 +25,11 @@ type RecipePhotoProps = {
  */
 export const RecipePhoto = ({ recipe, onChanged }: RecipePhotoProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState<string | null>(null);
-  // A link that could not be made is not the same as one still on its way.
-  const [loadFailed, setLoadFailed] = useState(false);
+  // The address that did not load. A replaced photo has a new one, so it is tried afresh.
+  const [failedUrl, setFailedUrl] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // Replacing keeps the same path, so the path alone cannot tell the effect to fetch a new URL.
-  const [revision, setRevision] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    recipePhotoUrl(recipe.photoPath).then(
-      next => {
-        if (!active) return;
-        setUrl(next);
-        setLoadFailed(false);
-      },
-      () => {
-        if (!active) return;
-        setUrl(null);
-        setLoadFailed(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [recipe.photoPath, revision]);
+  const url = recipePhotoUrl(recipe.photoPath);
 
   const run = async (action: () => Promise<unknown>, failure: string) => {
     setBusy(true);
@@ -58,7 +37,6 @@ export const RecipePhoto = ({ recipe, onChanged }: RecipePhotoProps) => {
     try {
       await action();
       await onChanged();
-      setRevision(value => value + 1);
     } catch {
       setError(failure);
     }
@@ -67,12 +45,17 @@ export const RecipePhoto = ({ recipe, onChanged }: RecipePhotoProps) => {
 
   return (
     <>
-      {recipe.photoPath && url && (
-        <img className={css.photo} src={url} alt={`Example shot with ${recipe.name}`} />
+      {url && url !== failedUrl && (
+        <img
+          className={css.photo}
+          src={url}
+          alt={`Example shot with ${recipe.name}`}
+          onError={() => setFailedUrl(url)}
+        />
       )}
-      {recipe.photoPath && !url && (
+      {url && url === failedUrl && (
         <p className={css.note} role="status">
-          {loadFailed ? 'The photo could not be shown. Reload to try again.' : 'Loading the photo…'}
+          The photo could not be shown. Reload to try again.
         </p>
       )}
 

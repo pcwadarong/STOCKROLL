@@ -3,7 +3,6 @@ import {
   MAX_VERSIONS,
   type Recipe,
   recipeCollection,
-  recipeFields,
   type RecipeSettings,
   type RecipeVersion,
   recipeVersionCollection,
@@ -50,7 +49,7 @@ const syncBaseSimulation = (recipe: Recipe, settings: RecipeSettings) =>
   recipe.baseSimulation === (settings.simulation ?? null)
     ? Promise.resolve(recipe)
     : recipeCollection.save({
-        ...recipeFields(recipe),
+        ...recipe,
         baseSimulation: settings.simulation ?? null,
       });
 

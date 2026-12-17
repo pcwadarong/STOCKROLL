@@ -7,8 +7,8 @@ import {
   RECIPE_ORDER,
   RECIPE_STATES,
   recipeCollection,
-  recipeFields,
   recipeNote,
+  recipePhotoUrl,
   recipeVersionCollection,
   systemOf,
   SYSTEMS,
@@ -28,7 +28,6 @@ import { Panel } from '@/shared/ui/Panel';
 import { PageShell } from '@/widgets/page-shell';
 
 import { LIST_STEP, SEARCH_DELAY_MS } from '../model/list-steps';
-import { useRecipePhotos } from '../model/use-recipe-photos';
 
 import { ItemList, ListFilters, ListMore } from './LibraryList';
 import { RecipeGallery } from './RecipeGallery';
@@ -75,7 +74,6 @@ export const RecipeListPage = () => {
   const [error, setError] = useState('');
   const [params, setParams] = useSearchParams();
   const byPhoto = params.get('view') === 'photos';
-  const photoOf = useRecipePhotos(byPhoto ? recipes : []);
   // Kept in the URL, so coming back from a recipe returns to the same view.
   const show = (view: 'list' | 'photos') =>
     setParams(view === 'photos' ? { view } : {}, { replace: true });
@@ -87,9 +85,8 @@ export const RecipeListPage = () => {
     const recipe = recipes.find(candidate => candidate.id === id);
     if (!recipe) return;
     setError('');
-    // The photo path is never part of this write (`recipeFields`).
     list
-      .save(recipeFields({ ...recipe, isFavorite: !recipe.isFavorite }))
+      .save({ ...recipe, isFavorite: !recipe.isFavorite })
       .catch(() => setError(MESSAGES.saveFailed));
   };
 
@@ -164,7 +161,7 @@ export const RecipeListPage = () => {
                     id: recipe.id,
                     title: recipe.name,
                     sub: recipe.baseSimulation ?? SYSTEMS[systemOf(recipe)].label,
-                    photoUrl: photoOf(recipe),
+                    photoUrl: recipePhotoUrl(recipe.photoPath),
                     badge: latestVersion(versions.records, recipe.id)?.settings.customSlot,
                   }))}
                 />

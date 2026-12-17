@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Collection, Draft, Row } from '../api/collection';
-import { onAuthChange } from '../api/supabase';
+import { onAuthChange } from '../api/session';
 
 /**
  * Loads a collection and keeps it in sync after saves and sign-in changes.

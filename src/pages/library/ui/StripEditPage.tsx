@@ -10,6 +10,7 @@ import {
   liveSlots,
   nextEmptySlot,
   type Recipe,
+  recipePhotoUrl,
   slotOfRecipe,
   type Strip,
   STRIP_SYSTEM,
@@ -31,7 +32,6 @@ import { PageShell } from '@/widgets/page-shell';
 import { TextField, TextFieldInput, TextFieldTextarea } from 'seed-design/ui/text-field';
 
 import { useRecipeLibrary } from '../model/use-recipe-library';
-import { useRecipePhotos } from '../model/use-recipe-photos';
 
 import { FilmStrip, slotContents } from './FilmStrip';
 import { RecipeGallery } from './RecipeGallery';
@@ -61,7 +61,6 @@ const StripEditForm = ({
   onSave,
   onCancel,
 }: FormProps) => {
-  const photoOf = useRecipePhotos(recipes);
   const [name, setName] = useState(initialName);
   const [note, setNote] = useState(initialNote);
   const [slots, setSlots] = useState(initialSlots);
@@ -129,7 +128,7 @@ const StripEditForm = ({
       >
         <div className={css.dockCard}>
           <FilmStrip
-            contents={slotContents(slots, recipes, photoOf)}
+            contents={slotContents(slots, recipes, recipe => recipePhotoUrl(recipe.photoPath))}
             selected={selected}
             onSelect={setSelected}
           />
@@ -200,7 +199,7 @@ const StripEditForm = ({
                   id: recipe.id,
                   title: recipe.name,
                   sub: recipe.baseSimulation,
-                  photoUrl: photoOf(recipe),
+                  photoUrl: recipePhotoUrl(recipe.photoPath),
                   badge: slot,
                   pressed: slot === selected,
                 };
