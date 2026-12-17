@@ -609,3 +609,25 @@ describe('matchSimulation', () => {
     expect(matchSimulation('Portra 400')).toBeUndefined();
   });
 });
+
+describe('parseRecipeText (settings on one line)', () => {
+  it('when a named white balance is followed by another setting, it must keep both', () => {
+    expect(parseRecipeText('fujifilm', 'classic neg wb daylight r+3 b-5 hl-1')).toEqual({
+      settings: {
+        simulation: 'Classic Neg.',
+        wbShiftR: '+3',
+        wbShiftB: '-5',
+        whiteBalance: 'Daylight',
+        highlight: '-1',
+      },
+      flags: [],
+      unread: [],
+    });
+  });
+
+  it('when a value between two settings is not known, it must be reported', () => {
+    const { settings, unread } = parseRecipeText('fujifilm', 'classic neg wb foggy r+3 hl-1');
+    expect(settings).toEqual({ simulation: 'Classic Neg.', highlight: '-1' });
+    expect(unread).toEqual(['wb foggy r+3']);
+  });
+});

@@ -336,10 +336,15 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     let valueFrom = 0;
     // A label counts when it opens the line or is followed by a colon. A label word in the
     // middle of a sentence ("the color is muted") names no setting.
-    const labels = matches.filter(match => {
-      const after = line.slice(valueStart(line, match));
+    const labels = matches.filter((match, index) => {
+      const start = valueStart(line, match);
+      const after = line.slice(start);
       const reader = byLabel.get(squash(match[0]));
-      const valued = opensValue.test(after.trim()) || Boolean(reader?.opens?.(after));
+      // The value may end at any later name, so "daylight r+3 hl-1" is tried without the "hl-1".
+      const ends = [...matches.slice(index + 1).map(next => next.index), line.length];
+      const valued =
+        opensValue.test(after.trim()) ||
+        ends.some(end => Boolean(reader?.opens?.(line.slice(start, end))));
       // "Dynamic range: DR400" — what follows a name directly is its value, not another name.
       const apart = tidy(line.slice(valueFrom, match.index)) !== '';
       const counts =
@@ -347,13 +352,16 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
         (match.index === 0 ? !reader?.free || valued : Boolean(spec) && listing && apart && valued);
       if (counts) {
         listing = true;
-        valueFrom = valueStart(line, match);
+        valueFrom = start;
       }
       return counts;
     });
     if (labels.length > 0) readBare(head, true);
 
     const strays: string[] = [];
+    // In a list of settings, a name whose value was not understood is reported, not skipped.
+    const skipped = tidy(line.slice(matches[0]?.index ?? 0, labels[0]?.index ?? 0));
+    if (headFinds.length > 0 && skipped) strays.push(skipped);
     labels.forEach((match, index) => {
       const start = valueStart(line, match);
       const end = labels[index + 1]?.index ?? line.length;

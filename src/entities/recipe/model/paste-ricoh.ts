@@ -100,6 +100,19 @@ const choice = (key: string, words: Words, ...labels: readonly string[]): Reader
   read: picked([key, words]),
 });
 
+// A minus sign or a decimal. The dash in "2-3" stands between two steps and is neither.
+const NOT_A_STEP = /(?:^|[^\d\s])\s*-\s*\d|\d[.,]\d/;
+
+/** A grain step. `picked` sees words only, so "-2" and "1.5" would pass as steps 2 and 1. */
+const grain = (key: string, words: Words, ...labels: readonly string[]): Reader => {
+  const reader = choice(key, words, ...labels);
+  return {
+    ...reader,
+    read: (value, put, refuse) =>
+      NOT_A_STEP.test(tidy(value)) ? put(key, tidy(value)) : reader.read(value, put, refuse),
+  };
+};
+
 const READERS: readonly Reader[] = [
   {
     // GR III recipes write "Effect", GR IV ones "Image Control Effect".
@@ -119,13 +132,13 @@ const READERS: readonly Reader[] = [
     labels: ['grain size/intensity', 'grain size/strength'],
     read: (value, put) => {
       const steps = value.match(/^\D*(\d+)\D+(\d+)\D*$/);
-      if (!steps) return;
+      if (!steps || NOT_A_STEP.test(tidy(value))) return;
       put('grainSize', steps[1]!);
       put('grainEffect', steps[2]!);
     },
   },
-  choice('grainSize', GRAIN_SIZES, 'grain size'),
-  choice('grainEffect', GRAIN, 'grain effect', 'grain intensity', 'grain strength', 'grain'),
+  grain('grainSize', GRAIN_SIZES, 'grain size'),
+  grain('grainEffect', GRAIN, 'grain effect', 'grain intensity', 'grain strength', 'grain'),
   number('toning', 'toning'),
   number('filterEffect', 'filter effect', 'filter'),
   number('hdrToneLevel', 'hdr tone level', 'hdr tone'),

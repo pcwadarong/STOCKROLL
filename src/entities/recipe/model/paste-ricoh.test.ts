@@ -132,4 +132,41 @@ describe('parseRecipeText (Ricoh GR)', () => {
         unread: [],
       });
   });
+
+  it('when a named white balance is followed by another setting, it must keep both', () => {
+    expect(read('positive film wb daylight a2 g1 saturation -1')).toEqual({
+      settings: {
+        simulation: 'Positive Film',
+        wbCompensation: 'A:2 G:1',
+        whiteBalance: 'Daylight',
+        saturation: '-1',
+      },
+      flags: [],
+      unread: [],
+    });
+    expect(read('positive film wb fluorescent daylight color saturation -1').settings).toEqual({
+      simulation: 'Positive Film',
+      whiteBalance: 'Fl. - Daylight Color',
+      saturation: '-1',
+    });
+  });
+
+  it('when a grain number is not a step the camera has, it must be handed back as written', () => {
+    expect(read('Grain size: -2')).toMatchObject({
+      settings: {},
+      unread: ['Grain size: -2 — not one of 1, 2, 3'],
+    });
+    expect(read('Grain effect: 1.5')).toMatchObject({
+      settings: {},
+      unread: ['Grain effect: 1.5 — not one of Off, 1, 2, 3'],
+    });
+    expect(read('Grain size/intensity: -2 / -3')).toMatchObject({
+      settings: {},
+      unread: ['Grain size/intensity: -2 / -3'],
+    });
+    expect(read('Grain size/intensity: 2-3').settings).toEqual({
+      grainSize: '2',
+      grainEffect: '3',
+    });
+  });
 });
