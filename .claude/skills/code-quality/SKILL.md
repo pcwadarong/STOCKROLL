@@ -38,7 +38,7 @@ git diff --name-only HEAD
 **도메인 (§3)**
 
 - [ ] 없는 값을 추정·계산해 채우는 코드가 없는가?
-- [ ] 사진 `Blob`/`File`/base64가 `fetch`로 나가는 경로가 없는가?
+- [ ] 사진 `Blob`/`File`/base64가 `fetch`로 나가는 경로가 없는가? 예외는 `AGENTS.md` §3-1이 정한 것뿐이다.
 - [ ] 값의 출처(EXIF/수동)가 구분돼 저장·표시되는가?
 
 ## Step 3: 검증

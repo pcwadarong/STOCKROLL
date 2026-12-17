@@ -32,7 +32,7 @@ const PRIVACY: LegalDocument = {
     {
       heading: 'What we collect',
       body: [
-        'If you sign in with Google, we receive your name, email address, profile picture link and profile identifier from Google to create your account. While you are signed in, we also keep which browser the session belongs to.',
+        'If you sign in with Google, we receive your name, email address, profile picture link and profile identifier from Google to create your account. The sign-in tokens Google issues with them are stored encrypted, and we do not use them to reach anything else in your Google account. While you are signed in, we also keep which browser the session belongs to.',
         'When signed in, the records you enter — cameras, lenses, films, recipes and shot notes, including any links you add — are stored in our database so you can use them on your other devices.',
         'If you attach an example photo to a recipe, a reduced copy of that one photo is stored: it is resized on your device and re-encoded without its metadata (no location, camera or date information) before it is uploaded. Each recipe holds at most one, only your account can view it, and you can remove it at any time. Deleting the recipe deletes its photo.',
         'To find and fix problems, our server keeps short-lived technical logs of requests: the time, which part of the service was called, how long it took and whether it failed. We do not write your name, email address or the contents of your records to them.',
