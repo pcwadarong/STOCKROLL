@@ -48,6 +48,7 @@ const send = (
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  bindings = env,
 ) =>
   worker.fetch(
     new Request(`${ORIGIN}/api/${path}`, {
@@ -57,7 +58,7 @@ const send = (
         body: body instanceof Uint8Array ? (body as BodyInit) : JSON.stringify(body),
       }),
     }),
-    env,
+    bindings,
   );
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- answers are checked by the tests
@@ -68,6 +69,38 @@ const read = async (response: Response | Promise<Response>): Promise<any> => {
 };
 
 const recipe = (name: string) => ({ name, system: 'fujifilm', state: 'active' });
+
+/**
+ * The same bindings, except that `meanwhile` runs once, right before the first statement that
+ * matches: what another tab does between this request's read and its write.
+ */
+const interrupted = (statement: RegExp, meanwhile: () => Promise<unknown>): Env => {
+  let done = false;
+  const DB = new Proxy(env.DB!, {
+    get: (db, key) => {
+      if (key !== 'prepare') return Reflect.get(db, key, db);
+      return (sql: string) => {
+        const prepared = db.prepare(sql);
+        if (!statement.test(sql)) return prepared;
+        const wait = async () => {
+          if (done) return;
+          done = true;
+          await meanwhile();
+        };
+        return {
+          bind: (...values: unknown[]) => {
+            const bound = prepared.bind(...values);
+            return {
+              first: () => wait().then(() => bound.first()),
+              run: () => wait().then(() => bound.run()),
+            };
+          },
+        };
+      };
+    },
+  });
+  return { ...env, DB };
+};
 
 /** One valid record per table. A version needs a recipe of the same account. */
 const SAMPLES: Record<string, (recipeId: string) => Record<string, unknown>> = {
@@ -351,6 +384,25 @@ describe('lists', () => {
     const [{ id }] = await read(send(cat, 'GET', 'records/cameras'));
     await read(send(cat, 'PATCH', `records/cameras/${id}`, { note: 'Grandfather' }));
     expect((await names({ search: 'sold grandfather' })).names).toEqual(['Sold']);
+  });
+
+  it('when two tabs edit different fields at once, the search must find both edits', async () => {
+    const { id } = await read(send(cat, 'POST', 'records/films', SAMPLES.films!('')));
+    const path = `records/films/${id}`;
+    const meanwhile = () => read(send(cat, 'PATCH', path, { name: 'Portra' }));
+    const racing = interrupted(/^update films/, meanwhile);
+    await read(send(cat, 'PATCH', path, { note: 'Beach' }, {}, racing));
+
+    const query = { order: [{ column: 'createdAt' }], from: 0, to: 9, search: 'portra beach' };
+    expect((await read(send(cat, 'POST', 'records/films/page', query))).total).toBe(1);
+    expect(await read(send(cat, 'GET', path))).toMatchObject({ name: 'Portra', note: 'Beach' });
+  });
+
+  it('when a record is deleted while it is being saved, the save must say it is gone', async () => {
+    const { id } = await read(send(cat, 'POST', 'records/films', SAMPLES.films!('')));
+    const path = `records/films/${id}`;
+    const racing = interrupted(/^update films/, () => read(send(cat, 'DELETE', path)));
+    expect((await send(cat, 'PATCH', path, { note: 'Late' }, {}, racing)).status).toBe(404);
   });
 
   it('when more than 100 values are looked up, it must still answer', async () => {
