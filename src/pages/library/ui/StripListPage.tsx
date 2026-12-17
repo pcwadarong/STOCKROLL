@@ -11,7 +11,7 @@ import {
   STRIP_SLOTS,
   stripCollection,
 } from '@/entities/recipe';
-import { SignInGate } from '@/features/auth';
+import { GuestNotice, RecordsGate } from '@/features/auth';
 import { MESSAGES } from '@/shared/config/messages';
 import { useCollectionPage } from '@/shared/lib/use-collection-page';
 import { useDebounced } from '@/shared/lib/use-debounced';
@@ -65,7 +65,8 @@ export const StripListPage = () => {
     <PageShell wide title="Recipes">
       <PageHeader title="Strips" lead="Planned here, set on the camera by hand." />
 
-      <SignInGate what="strips">
+      <RecordsGate what="strips">
+        <GuestNotice />
         <RecipeTabs />
 
         <Panel
@@ -138,7 +139,7 @@ export const StripListPage = () => {
             </>
           )}
         </Panel>
-      </SignInGate>
+      </RecordsGate>
     </PageShell>
   );
 };

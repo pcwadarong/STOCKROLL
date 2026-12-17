@@ -1,10 +1,13 @@
 import { Text } from '@seed-design/react';
+import { useState } from 'react';
 
+import { moveGuestRecords } from '@/shared/api/move-guest-records';
 import { Button } from '@/shared/ui/Button';
 import { ErrorText } from '@/shared/ui/ErrorText';
 import { MetaList } from '@/shared/ui/MetaList';
 import { Panel } from '@/shared/ui/Panel';
 
+import { recordCount, useGuestRecordCount } from '../model/use-guest-records';
 import { useSession } from '../model/use-session';
 
 /**
@@ -13,6 +16,17 @@ import { useSession } from '../model/use-session';
  */
 export const AccountPanel = () => {
   const { state, error, signInWithGoogle, signOut } = useSession();
+  const left = useGuestRecordCount();
+  const [adding, setAdding] = useState(false);
+  const [addFailed, setAddFailed] = useState(false);
+
+  const add = () => {
+    setAdding(true);
+    setAddFailed(false);
+    moveGuestRecords(true)
+      .catch(() => setAddFailed(true))
+      .finally(() => setAdding(false));
+  };
 
   if (state.status === 'loading') return null;
 
@@ -41,8 +55,25 @@ export const AccountPanel = () => {
             ? 'Sign-in is not set up on this build.'
             : state.status === 'unreachable'
               ? 'Could not connect. Check your connection; framing a photo works without one.'
-              : 'Gear, films and recipes are saved to your account. Framing a photo works without one.'}
+              : left > 0
+                ? `${recordCount(left)} saved only in this browser. Sign in on this device to keep them and use them on your other devices.`
+                : 'Gear, films and recipes you add stay in this browser until you sign in.'}
         </Text>
+      )}
+      {state.status === 'signed-in' && left > 0 && (
+        <>
+          <Text as="p" textStyle="t4Regular" color="fg.neutralMuted">
+            {recordCount(left)} in this browser {left === 1 ? 'is' : 'are'} not in your account.
+          </Text>
+          <div>
+            <Button size="small" loading={adding} onClick={add}>
+              Add to my account
+            </Button>
+          </div>
+        </>
+      )}
+      {addFailed && (
+        <ErrorText>Could not move your records. They are still in this browser.</ErrorText>
       )}
       {error && <ErrorText>{error}</ErrorText>}
     </Panel>

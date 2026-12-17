@@ -107,6 +107,7 @@ describe('sign-in', () => {
       ['DELETE', 'records/cameras/x'],
       ['GET', 'recipe-photos/x/v'],
       ['PUT', 'recipe-photos/x'],
+      ['POST', 'import'],
     ] as const)
       expect((await send(null, method, path, method === 'GET' ? undefined : {})).status).toBe(401);
   });
@@ -414,5 +415,138 @@ describe('recipe photos', () => {
       'If-None-Match': photo.headers.get('ETag')!,
     });
     expect(again.status).toBe(304);
+  });
+});
+
+describe('import', () => {
+  const made = '2026-12-01T00:00:00.000Z';
+  const records = {
+    cameras: [
+      {
+        id: 'c',
+        name: 'X-T50',
+        kind: 'digital',
+        status: 'active',
+        isFavorite: true,
+        createdAt: made,
+      },
+    ],
+    recipes: [{ id: 'r', ...recipe('Reala'), isFavorite: false, createdAt: made }],
+    recipe_versions: [{ id: 'v', recipeId: 'r', version: 1, settings: { grain: 'Weak' } }],
+    recipe_kits: [{ id: 'k', name: 'Trip', slots: { C1: 'r', FS1: 'Provia' } }],
+  };
+  const importTo = (cookie: string, addToExisting = false, sent: object = records) =>
+    send(cookie, 'POST', 'import', { records: sent, addToExisting });
+  const all = (cookie: string, table: string) => read(send(cookie, 'GET', `records/${table}`));
+
+  it('when the account is empty, it must take every record with its links, values and date', async () => {
+    const dan = await signIn('dan');
+    expect(await read(importTo(dan))).toEqual({ imported: true });
+
+    const [camera] = await all(dan, 'cameras');
+    expect(camera).toMatchObject({ name: 'X-T50', isFavorite: true, createdAt: made });
+    const [{ id }] = await all(dan, 'recipes');
+    expect(id).not.toBe('r');
+    expect(await all(dan, 'recipe_versions')).toMatchObject([
+      { recipeId: id, version: 1, settings: { grain: 'Weak' } },
+    ]);
+    expect((await all(dan, 'recipe_kits'))[0].slots).toEqual({ C1: id, FS1: 'Provia' });
+    const found = { search: 'xt50', order: [{ column: 'listRank' }], from: 0, to: 9 };
+    expect((await read(send(dan, 'POST', 'records/cameras/page', found))).total).toBe(1);
+
+    // The answer was lost and the app tries again: no question, and nothing twice.
+    expect(await read(importTo(dan))).toEqual({ imported: true });
+    expect(await all(dan, 'cameras')).toHaveLength(1);
+    expect(await all(dan, 'recipe_versions')).toHaveLength(1);
+  });
+
+  it('when the account has records, it must change nothing until the user agrees', async () => {
+    const fay = await signIn('fay');
+    await read(send(fay, 'POST', 'records/films', SAMPLES.films!('')));
+    expect(await read(importTo(fay))).toEqual({ imported: false });
+    expect(await all(fay, 'cameras')).toEqual([]);
+
+    expect(await read(importTo(fay, true))).toEqual({ imported: true });
+    expect(await all(fay, 'cameras')).toHaveLength(1);
+    expect(await all(fay, 'films')).toHaveLength(1);
+  });
+
+  it('when a record comes again, the newest change must win', async () => {
+    const lee = await signIn('lee');
+    const sendCamera = (name: string, updatedAt: string) =>
+      importTo(lee, false, { cameras: [{ ...records.cameras[0], name, updatedAt }] });
+    await read(sendCamera('First', '2026-12-02T00:00:00.000Z'));
+    await read(sendCamera('Older', '2026-12-01T00:00:00.000Z'));
+    expect((await all(lee, 'cameras'))[0].name).toBe('First');
+    await read(sendCamera('Newer', '2026-12-03T00:00:00.000Z'));
+    const [camera, ...others] = await all(lee, 'cameras');
+    expect(others).toEqual([]);
+    expect(camera).toMatchObject({ name: 'Newer', createdAt: made });
+
+    await read(send(lee, 'PATCH', `records/cameras/${camera.id}`, { name: 'In the account' }));
+    await read(sendCamera('Stale', '2026-12-04T00:00:00.000Z'));
+    expect((await all(lee, 'cameras'))[0].name).toBe('In the account');
+  });
+
+  it('when the account already used a version number, the version must get the next one', async () => {
+    const mia = await signIn('mia');
+    await read(importTo(mia));
+    const [{ id }] = await all(mia, 'recipes');
+    const own = { recipeId: id, version: 2, settings: { grain: 'Strong' } };
+    await read(send(mia, 'POST', 'records/recipe_versions', own));
+
+    const later = { id: 'v2', recipeId: 'r', version: 2, settings: { grain: 'Off' } };
+    const sent = { recipes: records.recipes, recipe_versions: [...records.recipe_versions, later] };
+    await read(importTo(mia, true, sent));
+    // Sent once more: it must not take yet another number.
+    await read(importTo(mia, true, sent));
+    const kept = (await all(mia, 'recipe_versions'))
+      .map((row: typeof own) => [row.version, row.settings.grain])
+      .sort();
+    expect(kept).toEqual([
+      [1, 'Weak'],
+      [2, 'Strong'],
+      [3, 'Off'],
+    ]);
+  });
+
+  it('when two accounts import from one browser, each must get its own copy', async () => {
+    const gus = await signIn('gus');
+    const hal = await signIn('hal');
+    await read(importTo(gus));
+    await read(importTo(hal));
+    const [mine] = await all(gus, 'recipes');
+    const [theirs] = await all(hal, 'recipes');
+    expect(theirs.id).not.toBe(mine.id);
+    expect((await all(hal, 'recipe_versions'))[0].recipeId).toBe(theirs.id);
+  });
+
+  it("when an import names another account's recipe, it must be refused", async () => {
+    const ida = await signIn('ida');
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Not yours')));
+    const sent = { recipe_versions: [{ id: 'v', recipeId: id, version: 9, settings: {} }] };
+    expect((await importTo(ida, false, sent)).status).toBe(400);
+  });
+
+  it('when one record is not acceptable, none must be stored', async () => {
+    const jon = await signIn('jon');
+    const films = [{ id: 'f', name: 'Gold', format: '135', kind: 'color_negative', iso: 0 }];
+    const isFavorite = false;
+    const sent = { ...records, films: films.map(film => ({ ...film, isFavorite })) };
+    expect((await importTo(jon, false, sent)).status).toBe(400);
+    expect(await all(jon, 'cameras')).toEqual([]);
+    for (const broken of [{ cameras: 5 }, { cameras: [null] }, { cameras: [{ name: 'No id' }] }])
+      expect((await importTo(jon, false, broken)).status).toBe(400);
+  });
+
+  it('when there are hundreds of records, they must all arrive', async () => {
+    const kim = await signIn('kim');
+    const cameras = Array.from({ length: 400 }, (_, index) => ({
+      ...records.cameras[0],
+      id: `c${index}`,
+      createdAt: undefined,
+    }));
+    expect(await read(importTo(kim, false, { cameras }))).toEqual({ imported: true });
+    expect(await all(kim, 'cameras')).toHaveLength(400);
   });
 });

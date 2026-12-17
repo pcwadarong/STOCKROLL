@@ -45,9 +45,47 @@ export type Film = {
   note: string | null;
 };
 
-export const cameraCollection = createCollection<Camera>('cameras');
-export const lensCollection = createCollection<Lens>('lenses');
-export const filmCollection = createCollection<Film>('films');
+// The same order as `list_rank` in the database (worker/migrations).
+const STATUS_RANK = {
+  field: 'status',
+  order: ['active', 'repair', 'inactive', 'display', 'rented', 'sold'],
+};
+
+export const cameraCollection = createCollection<Camera>('cameras', {
+  defaults: {
+    name: null,
+    displayName: null,
+    kind: null,
+    bodyType: null,
+    mount: null,
+    filmFormat: null,
+    status: 'active',
+    isFavorite: false,
+    note: null,
+  },
+  rank: STATUS_RANK,
+  searched: ['name', 'displayName', 'mount', 'note'],
+});
+
+export const lensCollection = createCollection<Lens>('lenses', {
+  defaults: {
+    name: null,
+    displayName: null,
+    mount: null,
+    status: 'active',
+    isFavorite: false,
+    note: null,
+  },
+  rank: STATUS_RANK,
+  searched: ['name', 'displayName', 'mount', 'note'],
+});
+
+export const filmCollection = createCollection<Film>('films', {
+  defaults: { name: null, format: null, iso: null, kind: null, isFavorite: false, note: null },
+  searched: ['name', 'iso', 'note'],
+  // The form takes any number here, unlike the other fields.
+  accepts: ({ iso }) => iso === null || (Number.isSafeInteger(iso) && Number(iso) > 0),
+});
 
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 

@@ -57,9 +57,8 @@ const AddLink = ({ to, children }: { to: string; children: string }) => (
  * Editor that adds a shooting-info frame to one or more photos and exports them as JPEG.
  * Preview and thumbnail strip on the left (top on mobile), settings panel on the right (bottom on
  * mobile). Output settings are shared by every opened photo; the info fields edit the current one.
- * @param props `signedIn` enables the links to register gear and recipes, which need an account
  */
-export const FrameEditor = ({ signedIn }: { signedIn: boolean }) => {
+export const FrameEditor = () => {
   const {
     canvasRef,
     store,
@@ -270,11 +269,6 @@ export const FrameEditor = ({ signedIn }: { signedIn: boolean }) => {
                     own EXIF.
                   </Text>
                 )}
-                {!signedIn && (
-                  <Text as="p" textStyle="t3Regular" color="fg.neutralSubtle">
-                    Sign in to pick from your own cameras, lenses, films and recipes.
-                  </Text>
-                )}
                 {scanner && (
                   <Text as="p" textStyle="t3Regular" color="fg.neutralSubtle">
                     This file was written by a scanner ({scanner}), so it has no camera info. Enter
@@ -292,7 +286,7 @@ export const FrameEditor = ({ signedIn }: { signedIn: boolean }) => {
                     options={gearOptions(library.cameras, resolved.exifCamera)}
                     onChange={pick('camera')}
                   />
-                  {signedIn && <AddLink to="/library/cameras/new">Add camera</AddLink>}
+                  <AddLink to="/library/cameras/new">Add camera</AddLink>
                 </div>
 
                 <div className={css.field}>
@@ -304,7 +298,7 @@ export const FrameEditor = ({ signedIn }: { signedIn: boolean }) => {
                     options={gearOptions(library.lenses, resolved.exifLens)}
                     onChange={pick('lens')}
                   />
-                  {signedIn && <AddLink to="/library/lenses/new">Add lens</AddLink>}
+                  <AddLink to="/library/lenses/new">Add lens</AddLink>
                 </div>
 
                 <div className={css.field}>
@@ -345,7 +339,7 @@ export const FrameEditor = ({ signedIn }: { signedIn: boolean }) => {
                       ]}
                       onChange={pick('film')}
                     />
-                    {signedIn && <AddLink to="/library/films/new">Add film</AddLink>}
+                    <AddLink to="/library/films/new">Add film</AddLink>
                   </div>
                 )}
 
@@ -371,7 +365,7 @@ export const FrameEditor = ({ signedIn }: { signedIn: boolean }) => {
                       ]}
                       onChange={pick('look')}
                     />
-                    {signedIn && <AddLink to="/recipes">Manage recipes</AddLink>}
+                    <AddLink to="/recipes">Manage recipes</AddLink>
                   </div>
                 )}
 

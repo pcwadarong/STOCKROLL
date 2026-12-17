@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
-# Signed-in pages: a crawler only ever sees the sign-in gate here.
+# Personal records: a crawler only ever sees empty lists here.
 Disallow: /library
 Disallow: /recipes
 Disallow: /me

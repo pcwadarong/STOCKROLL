@@ -19,7 +19,7 @@ import {
   systemOf,
   SYSTEMS,
 } from '@/entities/recipe';
-import { SignInGate } from '@/features/auth';
+import { MissingRecord, RecordsGate } from '@/features/auth';
 import { MESSAGES } from '@/shared/config/messages';
 import { useCollection } from '@/shared/lib/use-collection';
 import { useGoBack, useReplaceEdit } from '@/shared/lib/use-go-back';
@@ -241,12 +241,14 @@ export const StripEditPage = () => {
     >
       <PageHeader title={strip?.name ?? 'New strip'} />
 
-      <SignInGate what="strips">
+      <RecordsGate what="strips">
         {!ready || missing ? (
           <Panel>
-            <EmptyState title={ready ? 'Not found' : 'Loading'}>
-              {ready ? 'This strip no longer exists.' : 'One moment.'}
-            </EmptyState>
+            {ready ? (
+              <MissingRecord what="strip" />
+            ) : (
+              <EmptyState title="Loading">One moment.</EmptyState>
+            )}
           </Panel>
         ) : (
           <StripEditForm
@@ -270,7 +272,7 @@ export const StripEditPage = () => {
             onCancel={goBack}
           />
         )}
-      </SignInGate>
+      </RecordsGate>
     </PageShell>
   );
 };

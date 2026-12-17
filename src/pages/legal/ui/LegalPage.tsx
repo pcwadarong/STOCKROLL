@@ -36,7 +36,7 @@ const PRIVACY: LegalDocument = {
         'When signed in, the records you enter — cameras, lenses, films, recipes and shot notes, including any links you add — are stored in our database so you can use them on your other devices.',
         'If you attach an example photo to a recipe, a reduced copy of that one photo is stored: it is resized on your device and re-encoded without its metadata (no location, camera or date information) before it is uploaded. Each recipe holds at most one, only your account can view it, and you can remove it at any time. Deleting the recipe deletes its photo.',
         'To find and fix problems, our server keeps short-lived technical logs of requests: the time, which part of the service was called, how long it took and whether it failed. We do not write your name, email address or the contents of your records to them.',
-        'Without an account nothing is saved: you can still frame photos, and they stay on your device.',
+        'Without an account, the cameras, lenses, films and recipes you enter are kept in this browser’s own storage and are not sent to us. When you sign in, they are added to your account and removed from the browser; if the account already has records, we ask first. Clearing the browser’s data deletes them.',
       ],
     },
     {
@@ -57,7 +57,7 @@ const PRIVACY: LegalDocument = {
     {
       heading: 'Your choices',
       body: [
-        'You can use the framing feature without an account. You can sign out at any time, and you can ask for your account, records and example photos to be deleted.',
+        'You can use the app without an account, except for example photos and use on several devices. You can sign out at any time, and you can ask for your account, records and example photos to be deleted.',
         CONTACT,
       ],
     },
