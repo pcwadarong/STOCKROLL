@@ -1,54 +1,48 @@
-import type { Session } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { supabase } from '@/shared/api/supabase';
+import { callApi } from '@/shared/api/client';
+import { markSignedOut, onSessionChange, readSession, sessionState } from '@/shared/api/session';
 
-export type SessionState =
-  | { status: 'unavailable' }
-  | { status: 'loading' }
-  | { status: 'signed-out' }
-  | { status: 'signed-in'; email: string };
-
-const toState = (session: Session | null): SessionState =>
-  session ? { status: 'signed-in', email: session.user.email ?? '' } : { status: 'signed-out' };
+export type { SessionState } from '@/shared/api/session';
 
 /**
- * Tracks the current Supabase session.
- * Framing works without an account, so `unavailable` (no Supabase env) is a normal state, not an error.
+ * Tracks the current session.
+ * Framing works without an account, so a deployment without accounts (`unavailable`) is a normal
+ * state, not an error.
  * @returns the session state plus sign-in and sign-out actions
  */
 export const useSession = () => {
-  const [state, setState] = useState<SessionState>(
-    supabase ? { status: 'loading' } : { status: 'unavailable' },
-  );
+  const state = useSyncExternalStore(onSessionChange, sessionState);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!supabase) return;
-    // Fires once with the initial session, then on every sign-in, sign-out and token refresh.
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setState(toState(session));
-    });
-    return () => data.subscription.unsubscribe();
+    void readSession();
   }, []);
 
-  /** Starts the Google OAuth redirect. The page navigates away on success. */
+  /** Starts the Google sign-in. The page navigates away on success. */
   const signInWithGoogle = async () => {
-    if (!supabase) return;
     setError('');
-    const { error: failure } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin },
-    });
-    if (failure) setError('Sign-in failed. Please try again.');
+    try {
+      const { url } = await callApi<{ url: string }>('auth/sign-in/social', {
+        method: 'POST',
+        // Cancelling on Google's page comes back to the app too, as someone who is signed out.
+        body: { provider: 'google', callbackURL: '/', errorCallbackURL: '/' },
+      });
+      window.location.assign(url);
+    } catch {
+      setError('Sign-in failed. Please try again.');
+    }
   };
 
   /** Signs out on this device only. */
   const signOut = async () => {
-    if (!supabase) return;
     setError('');
-    const { error: failure } = await supabase.auth.signOut({ scope: 'local' });
-    if (failure) setError('Sign-out failed. Please try again.');
+    try {
+      await callApi('auth/sign-out', { method: 'POST', body: {} });
+      markSignedOut();
+    } catch {
+      setError('Sign-out failed. Please try again.');
+    }
   };
 
   return { state, error, signInWithGoogle, signOut };

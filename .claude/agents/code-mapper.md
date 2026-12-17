@@ -15,7 +15,7 @@ tools: Read, Grep, Glob, Bash
 1. `Grep`으로 진입점의 export 이름을 전체 저장소에서 검색해 호출부를 모은다.
 2. FSD 레이어 경계(`app` → `pages` → `widgets` → `features` → `entities` → `shared`)를 기준으로 각 호출부가 어느 레이어에 있는지 분류한다. 역방향 의존(예: `entities`가 `features`를 import)이 보이면 반드시 별도로 표시한다 — 이는 FSD 위반이며 `fsd_architect_reviewer`가 판단할 신호다.
 3. 진입점 자체가 무엇에 의존하는지(import 그래프)도 같은 방식으로 한 단계 펼친다.
-4. Supabase를 쓰는 코드라면 `src/shared/api/supabase.ts`에서 시작해 어떤 테이블을 읽고 쓰는지, 해당 테이블의 마이그레이션(`supabase/migrations/`)이 무엇인지도 추적 대상에 포함한다.
+4. 기록·사진을 다루는 코드라면 `src/shared/api/`에서 `worker/api.ts`로 이어서, 어떤 테이블(`worker/tables.ts`)을 읽고 쓰는지와 그 마이그레이션(`worker/migrations/`)도 추적 대상에 포함한다.
 5. 결과를 다음 형태로 보고한다:
    - 진입점 → 직접 호출부 목록(파일:라인)
    - 진입점 → 직접 의존 목록(파일:라인)

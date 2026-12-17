@@ -5,6 +5,7 @@ import {
   filledSlots,
   liveSlots,
   RECIPE_SLOTS,
+  recipePhotoUrl,
   SIMULATION_SLOTS,
   STRIP_SLOTS,
   stripCollection,
@@ -23,8 +24,8 @@ import { Panel } from '@/shared/ui/Panel';
 import { PageShell } from '@/widgets/page-shell';
 
 import { useRecipeLibrary } from '../model/use-recipe-library';
-import { useRecipePhotos } from '../model/use-recipe-photos';
 
+import { ExamplePhoto } from './ExamplePhoto';
 import { slotContents } from './FilmStrip';
 
 import * as page from './LibraryPage.css';
@@ -40,7 +41,6 @@ export const StripDetailPage = () => {
   const navigate = useNavigate();
   const { recipes, ready: recipesReady } = useRecipeLibrary();
   const strips = useCollection(stripCollection);
-  const photoOf = useRecipePhotos(recipes);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
 
@@ -62,7 +62,7 @@ export const StripDetailPage = () => {
     );
 
   const slots = liveSlots(strip.slots, new Set(recipes.map(recipe => recipe.id)));
-  const contents = slotContents(slots, recipes, photoOf);
+  const contents = slotContents(slots, recipes, recipe => recipePhotoUrl(recipe.photoPath));
 
   return (
     <PageShell wide back="/recipes/strips" title="Strip">
@@ -106,11 +106,9 @@ export const StripDetailPage = () => {
               const body = (
                 <>
                   <span className={content ? css.frame : css.emptyFrame}>
-                    {content?.photoUrl ? (
-                      <img className={css.image} src={content.photoUrl} alt="" loading="lazy" />
-                    ) : (
+                    <ExamplePhoto className={css.image} src={content?.photoUrl}>
                       <span className={css.placeholder}>{content ? 'No photo' : 'Empty'}</span>
-                    )}
+                    </ExamplePhoto>
                   </span>
                   <span className={css.slotLabel}>{slot}</span>
                   {content && <span className={css.slotName}>{content.name}</span>}

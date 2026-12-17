@@ -5,7 +5,7 @@ description: STOCKROLL 프로젝트용 새 스킬을 만드는 메타 스킬. "�
 
 # Skill-Creator
 
-`.claude/skills/{name}/SKILL.md`를 일관된 형식으로 작성한다. STOCKROLL 스택(Vite + React SPA, FSD, SEED Design, vanilla-extract, Supabase) 기준으로만 만든다.
+`.claude/skills/{name}/SKILL.md`를 일관된 형식으로 작성한다. STOCKROLL 스택(Vite + React SPA, FSD, SEED Design, vanilla-extract, Cloudflare Workers·D1·R2) 기준으로만 만든다.
 
 ## 핵심 원칙
 

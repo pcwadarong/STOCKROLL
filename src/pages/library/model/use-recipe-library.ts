@@ -1,10 +1,4 @@
-import {
-  deleteRecipe,
-  type Recipe,
-  recipeCollection,
-  recipeFields,
-  recipeVersionCollection,
-} from '@/entities/recipe';
+import { type Recipe, recipeCollection, recipeVersionCollection } from '@/entities/recipe';
 import { useCollection } from '@/shared/lib/use-collection';
 
 /**
@@ -19,10 +13,9 @@ export const useRecipeLibrary = () => {
     versions: versions.items,
     ready: recipes.status === 'ready' && versions.status === 'ready',
     failed: recipes.status === 'error' || versions.status === 'error',
-    /** Saves a recipe's own fields. The photo path is never part of this write. */
-    saveRecipe: (recipe: Recipe) => recipes.save(recipeFields(recipe)),
+    saveRecipe: (recipe: Recipe) => recipes.save(recipe),
     /** Deletes a recipe together with its example photo, then refreshes the list. */
-    removeRecipe: (id: string) => deleteRecipe(id).then(() => recipes.reload()),
+    removeRecipe: recipes.remove,
     reload: () => Promise.all([recipes.reload(), versions.reload()]),
   };
 };

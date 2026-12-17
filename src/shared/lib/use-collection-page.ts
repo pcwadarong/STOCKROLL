@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Collection, Draft, ListOrder, Row } from '../api/collection';
-import { onAuthChange } from '../api/supabase';
+import { onAuthChange } from '../api/session';
 
 type Filters = Readonly<Record<string, string>>;
 

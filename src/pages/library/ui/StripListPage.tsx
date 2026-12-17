@@ -6,6 +6,7 @@ import {
   liveSlots,
   recipeCollection,
   recipeIdsOf,
+  recipePhotoUrl,
   STRIP_ORDER,
   STRIP_SLOTS,
   stripCollection,
@@ -24,7 +25,6 @@ import { Panel } from '@/shared/ui/Panel';
 import { PageShell } from '@/widgets/page-shell';
 
 import { SEARCH_DELAY_MS, STRIP_STEP } from '../model/list-steps';
-import { useRecipePhotos } from '../model/use-recipe-photos';
 
 import { FilmStrip, slotContents } from './FilmStrip';
 import { ListMore, ListSearch } from './LibraryList';
@@ -57,7 +57,6 @@ export const StripListPage = () => {
     strips.flatMap(strip => recipeIdsOf(strip.slots)),
     RECIPE_CHUNK,
   );
-  const photoOf = useRecipePhotos(recipes.records);
 
   const registered = list.counts.total ?? 0;
   const recipeIds = new Set(recipes.records.map(recipe => recipe.id));
@@ -114,7 +113,11 @@ export const StripListPage = () => {
                               {filledSlots(slots)} / {STRIP_SLOTS.length}
                             </span>
                           </span>
-                          <FilmStrip contents={slotContents(slots, recipes.records, photoOf)} />
+                          <FilmStrip
+                            contents={slotContents(slots, recipes.records, recipe =>
+                              recipePhotoUrl(recipe.photoPath),
+                            )}
+                          />
                         </Link>
                       </li>
                     );

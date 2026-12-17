@@ -19,7 +19,7 @@
 | **FSD 레이어**  | `app → pages → widgets → features → entities → shared` 역방향 import가 없는가. feature가 도메인/생명주기 기준으로 묶였는가                                                                                                          |
 | **스타일**      | SEED 컴포넌트로 되는 걸 직접 만들지 않았는가. 색·간격·radius·글자 크기가 `vars` 토큰인가(하드코딩 hex/px 없음. 예외는 아래 "무시할 제안"과 같다). 스타일이 컴포넌트 옆 `*.css.ts`에 있는가. `seed-design/` 스니펫을 손대지 않았는가 |
 | **도메인 규칙** | 없는 촬영값을 추정해 채우지 않았는가. EXIF·수동·레시피 후보 출처가 구분되는가. 사진 파일이 네트워크로 나가지 않는가. 레시피 예시 사진은 `AGENTS.md` §3-1의 조건을 전부 지킬 때만 예외                                               |
-| **데이터**      | Supabase 테이블 접근이 RLS(`user_id = auth.uid()`) 전제를 깨지 않는가. 스키마 변경이 `supabase/migrations/`에 있는가 (→ `db_guardian` 에이전트)                                                                                     |
+| **데이터**      | D1에는 RLS가 없다 — 기록·사진 접근이 `worker/`의 소유자 조건을 거치고 계정 id가 세션에서만 오는가. 스키마 변경이 `worker/migrations/`에 있는가 (→ `db_guardian` 에이전트)                                                           |
 | **타입 안전성** | optional chaining으로 타입만 무마하지 않았는가. 맥락상 required면 준비 계층에서 검증 후 분기해야 한다                                                                                                                               |
 | **접근성**      | `getByRole`로 잡히는 시맨틱인가. 포커스 링·키보드 경로가 있는가 (→ `a11y_ux_auditor` 에이전트)                                                                                                                                      |
 | **선언성**      | `useEffect` 최소화. 반복 로직이 훅/유틸로 빠졌는가                                                                                                                                                                                  |

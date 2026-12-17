@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { likePattern, searchWords } from './search';
+import { searchText, searchWords } from './search';
 
 describe('searchWords', () => {
   it('when the search is empty or only spaces, it must give no words', () => {
@@ -39,13 +39,12 @@ describe('searchWords', () => {
   });
 });
 
-describe('likePattern', () => {
-  it('when a word is plain, it must be wrapped to match anywhere', () => {
-    expect(likePattern('xt50')).toBe('%xt50%');
+describe('searchText', () => {
+  it('when a value is missing, it must leave an empty place rather than the word "null"', () => {
+    expect(searchText(['X-T50', null, undefined, 400])).toBe('xt50|||400');
   });
 
-  it('when a word has a like wildcard or a backslash, it must be escaped', () => {
-    expect(likePattern('100%')).toBe('%100\\%%');
-    expect(likePattern('a\\b')).toBe('%a\\\\b%');
+  it('when two fields meet, a word must not be found across them', () => {
+    expect(searchText(['Canon', 'EOS'])).not.toContain('canoneos');
   });
 });

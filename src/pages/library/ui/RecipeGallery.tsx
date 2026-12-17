@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
 
+import { ExamplePhoto } from './ExamplePhoto';
+
 import * as css from './RecipeGallery.css';
 
 /** One recipe as the gallery shows it. */
@@ -30,12 +32,9 @@ type RecipeGalleryProps = {
 
 const Picture = ({ item }: { item: GalleryItem }) => (
   <span className={css.frame}>
-    {item.photoUrl ? (
-      // The title right below names the recipe; the picture adds nothing a screen reader needs.
-      <img className={css.image} src={item.photoUrl} alt="" loading="lazy" />
-    ) : (
+    <ExamplePhoto className={css.image} src={item.photoUrl}>
       <span className={css.placeholder}>No photo</span>
-    )}
+    </ExamplePhoto>
     {item.badge && <span className={css.badge}>{item.badge}</span>}
   </span>
 );
