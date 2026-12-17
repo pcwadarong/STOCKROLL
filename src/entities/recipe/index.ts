@@ -26,18 +26,10 @@ export {
 export {
   FUJI_CUSTOM_WHITE_BALANCES,
   FUJI_WHITE_BALANCE_CHOICES,
-  KELVIN,
-  kelvinText,
   readShift,
-  readWhiteBalance,
-  type Shift,
-  SHIFT_CELLS,
-  shiftAt,
   shiftChanges,
   shiftLabel,
-  shiftPosition,
   shiftSummary,
-  stepShift,
   WB_SHIFT,
 } from './model/fuji-controls';
 export { type ParsedRecipeText, parseRecipeText, type PasteFlag } from './model/parse-recipe-text';
@@ -65,6 +57,13 @@ export {
 export { cardFileSizes, type CardPhotoSize, photoAtCorner } from './model/recipe-card';
 export { formatRecipeText, type RecipeLine, recipeLines } from './model/recipe-lines';
 export {
+  gridCells,
+  type GridPoint,
+  gridPointAt,
+  gridPosition,
+  stepGridPoint,
+} from './model/shift-grid';
+export {
   assignSlot,
   clearSlot,
   copyName,
@@ -90,3 +89,4 @@ export {
   systemOfCamera,
   SYSTEMS,
 } from './model/systems';
+export { KELVIN, kelvinText, readWhiteBalance } from './model/white-balance';

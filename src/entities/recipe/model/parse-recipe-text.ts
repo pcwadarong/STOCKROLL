@@ -1,7 +1,7 @@
 import { closestEntry } from '@/shared/lib/closest-match';
 import { isPlainNumber, readOption, readScale, scaleText } from '@/shared/lib/field-value';
 
-import { KELVIN, readWhiteBalance } from './fuji-controls';
+import { FUJI_WHITE_BALANCE_CHOICES } from './fuji-controls';
 import { KOREAN_LABELS, KOREAN_PARTICLES, KOREAN_SIMULATIONS, KOREAN_WORDS } from './paste-korean';
 import type { RecipeSettings } from './recipe';
 import {
@@ -11,6 +11,7 @@ import {
   SYSTEMS,
   writtenLabels,
 } from './systems';
+import { KELVIN, readWhiteBalance } from './white-balance';
 
 /**
  * Something about a filled-in field that needs a second look. Flags are always reported, so
@@ -530,7 +531,7 @@ const FUJI_FIELDS = new Map(SYSTEMS.fujifilm.fields.map(field => [field.key, fie
 const misfit = (key: string, value: string): string | undefined => {
   const field = FUJI_FIELDS.get(key);
   if (key === 'whiteBalance') {
-    const reading = readWhiteBalance(value);
+    const reading = readWhiteBalance(value, FUJI_WHITE_BALANCE_CHOICES);
     if (reading.kind === 'other') return 'not a white balance the camera lists';
     if (reading.kind !== 'kelvin' || reading.usual) return undefined;
     return reading.kelvin < KELVIN.min || reading.kelvin > KELVIN.max

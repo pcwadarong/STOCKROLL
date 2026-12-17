@@ -1,5 +1,5 @@
 import { vars } from '@seed-design/css/vars';
-import { style } from '@vanilla-extract/css';
+import { style, styleVariants } from '@vanilla-extract/css';
 
 import { labelText } from '@/shared/ui/label.css';
 
@@ -11,7 +11,7 @@ export const row = style({ display: 'grid', gap: vars.$dimension.x1, minWidth: 0
 
 export const rowLabel = style([labelText, { color: vars.$color.fg.neutralMuted }]);
 
-// The grid with its axis names around it: B+ above, R− left, R+ right, B− below.
+// The grid with the name of each end around it.
 export const gridFrame = style({
   display: 'grid',
   gridTemplateColumns: 'auto minmax(0, 18rem) auto',
@@ -28,13 +28,6 @@ export const axisBottom = style([axis, { gridArea: 'bottom', justifySelf: 'cente
 export const axisLeft = style([axis, { gridArea: 'left' }]);
 export const axisRight = style([axis, { gridArea: 'right' }]);
 
-// The camera's own shift screen is colored toward each end — red right, blue up, yellow down,
-// green left. A faint wash of the same keeps which way is warmer readable at a glance, without
-// becoming a color block on the label-like page.
-const tint = (color: string) => `color-mix(in srgb, ${color} 14%, transparent)`;
-const ACROSS = `linear-gradient(to right, ${tint(vars.$color.palette.green500)}, transparent 50%, ${tint(vars.$color.palette.red500)})`;
-const UP_DOWN = `linear-gradient(to bottom, ${tint(vars.$color.palette.blue500)}, transparent 50%, ${tint(vars.$color.palette.yellow500)})`;
-
 // A square of dots, one per step, with the zero lines drawn through the middle. It is nearly as
 // wide as a phone, so a vertical swipe over it scrolls the page (`TouchGuard`); only the chosen
 // point takes every touch for itself.
@@ -45,8 +38,6 @@ export const grid = style({
   aspectRatio: '1',
   border: `1px solid ${vars.$color.stroke.neutralWeak}`,
   backgroundColor: vars.$color.bg.layerDefault,
-  // Dots on top; their tile size is set where the grid is drawn, the tints fill it.
-  backgroundImage: `radial-gradient(circle, ${vars.$color.stroke.neutralWeak} 1px, transparent 1px), ${ACROSS}, ${UP_DOWN}`,
   backgroundPosition: 'center',
   cursor: 'crosshair',
   userSelect: 'none',
@@ -62,6 +53,26 @@ export const grid = style({
     '&::before': { left: '50%', top: 0, bottom: 0, width: '1px' },
     '&::after': { top: '50%', left: 0, right: 0, height: '1px' },
   },
+});
+
+// A camera's own shift screen is colored toward each end — on a Fujifilm red right, blue up,
+// yellow down and green left. A faint wash of the same keeps which way is warmer readable at a
+// glance, without becoming a color block on the label-like page.
+const tint = (color: string) => `color-mix(in srgb, ${color} 14%, transparent)`;
+const wash = (left: string, right: string, top: string, bottom: string) => ({
+  // Dots on top; their tile size is set where the grid is drawn, the tints fill it.
+  backgroundImage: [
+    `radial-gradient(circle, ${vars.$color.stroke.neutralWeak} 1px, transparent 1px)`,
+    `linear-gradient(to right, ${tint(left)}, transparent 50%, ${tint(right)})`,
+    `linear-gradient(to bottom, ${tint(top)}, transparent 50%, ${tint(bottom)})`,
+  ].join(', '),
+});
+const { green500, red500, blue500, yellow500, purple500 } = vars.$color.palette;
+
+/** Washes for the grid, named by what the right and top ends add. */
+export const tints = styleVariants({
+  redBlue: wash(green500, red500, blue500, yellow500),
+  amberGreen: wash(blue500, yellow500, green500, purple500),
 });
 
 const point = style({
