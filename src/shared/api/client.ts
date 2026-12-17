@@ -15,7 +15,7 @@ export class ApiError extends Error {
  * @param init method, and either a value to send as JSON or a file to send as it is
  * @returns the JSON answer
  * @throws ApiError when the server answers with a failure, or the browser's own error when it
- * cannot be reached
+ * cannot be reached or its answer cannot be read
  */
 export const callApi = async <T>(
   path: string,
@@ -29,8 +29,12 @@ export const callApi = async <T>(
       headers: { 'Content-Type': file ? body.type : 'application/json' },
     }),
   });
+  if (response.ok) {
+    // A connection lost halfway must fail. Passed over, an unread session would look signed out.
+    const text = await response.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  }
   const answer: unknown = await response.json().catch(() => undefined);
-  if (response.ok) return answer as T;
   const message = (answer as { error?: unknown } | null | undefined)?.error;
   throw new ApiError(
     response.status,

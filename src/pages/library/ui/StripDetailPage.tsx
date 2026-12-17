@@ -25,6 +25,7 @@ import { PageShell } from '@/widgets/page-shell';
 
 import { useRecipeLibrary } from '../model/use-recipe-library';
 
+import { ExamplePhoto } from './ExamplePhoto';
 import { slotContents } from './FilmStrip';
 
 import * as page from './LibraryPage.css';
@@ -105,11 +106,9 @@ export const StripDetailPage = () => {
               const body = (
                 <>
                   <span className={content ? css.frame : css.emptyFrame}>
-                    {content?.photoUrl ? (
-                      <img className={css.image} src={content.photoUrl} alt="" loading="lazy" />
-                    ) : (
+                    <ExamplePhoto className={css.image} src={content?.photoUrl}>
                       <span className={css.placeholder}>{content ? 'No photo' : 'Empty'}</span>
-                    )}
+                    </ExamplePhoto>
                   </span>
                   <span className={css.slotLabel}>{slot}</span>
                   {content && <span className={css.slotName}>{content.name}</span>}

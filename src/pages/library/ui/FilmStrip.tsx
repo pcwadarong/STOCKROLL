@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 
 import { isSimulationSlot, type Strip, STRIP_SLOTS, type StripSlot } from '@/entities/recipe';
 
+import { ExamplePhoto } from './ExamplePhoto';
+
 import * as css from './FilmStrip.css';
 
 /**
@@ -54,11 +56,9 @@ export const FilmStrip = ({ contents, selected, onSelect }: FilmStripProps) => {
         const body = (
           <>
             <span className={content ? css.frame : css.emptyFrame}>
-              {content?.photoUrl ? (
-                <img className={css.image} src={content.photoUrl} alt="" loading="lazy" />
-              ) : (
-                inFrame && <span className={css.frameText}>{inFrame}</span>
-              )}
+              <ExamplePhoto className={css.image} src={content?.photoUrl}>
+                {inFrame && <span className={css.frameText}>{inFrame}</span>}
+              </ExamplePhoto>
             </span>
             <span className={css.edge}>
               <span className={css.slotLabel}>{slot}</span>

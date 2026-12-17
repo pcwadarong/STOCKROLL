@@ -44,7 +44,12 @@ export type Collection<T extends Row> = {
   remove: (id: string) => Promise<void>;
 };
 
-const isSignedIn = async () => (await readSession()).status === 'signed-in';
+/** Tells whether there is an account to read from. Not knowing is an error, not an empty list. */
+const isSignedIn = async () => {
+  const { status } = await readSession();
+  if (status === 'unreachable') throw new Error('The server could not be reached');
+  return status === 'signed-in';
+};
 
 /** Calls the server, noticing when the session has ended since it was read. */
 const call: typeof callApi = async (path, init) => {
