@@ -67,6 +67,7 @@ samples/
 .claude/*
 !.claude/skills/
 !.claude/agents/
+!.claude/review-profile.md
 !.claude/settings.json
 
 # Misc

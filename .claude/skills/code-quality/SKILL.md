@@ -1,6 +1,6 @@
 ---
 name: code-quality
-description: STOCKROLL 코드를 컨벤션 기준으로 점검하고 개선하는 스킬. "코드 개선", "리팩터", "리뷰해줘", "정리해줘", "컨벤션 점검" 요청 시 트리거한다. AGENTS.md 1~3절을 기준으로 검토 후 고친다. PR에 달린 리뷰 반영은 다루지 않는다(→ follow-review).
+description: STOCKROLL 코드를 컨벤션 기준으로 점검하고 개선하는 스킬. "코드 개선", "리팩터", "리뷰해줘", "정리해줘", "컨벤션 점검" 요청 시 트리거한다. AGENTS.md 1~3절을 기준으로 검토 후 고친다. PR에 달린 리뷰 반영은 다루지 않는다(→ pr-follow-review).
 ---
 
 # Code-Quality — 코드 점검·개선
