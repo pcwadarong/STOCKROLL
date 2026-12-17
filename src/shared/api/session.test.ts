@@ -89,6 +89,25 @@ describe('another tab', () => {
     expect(sessionState()).toMatchObject({ status: 'signed-in', id: 'ann' });
   });
 
+  it('when a refusal for the previous account arrives late, the new one must stay signed in', async () => {
+    request.mockResolvedValueOnce(session('ann'));
+    const { readSession, recheckSession, sessionState, cameras } = await openPage();
+    await readSession();
+    let answer!: (response: Response) => void;
+    const late = new Promise<Response>(resolve => (answer = resolve));
+    request.mockReturnValueOnce(late).mockResolvedValueOnce(session('ben'));
+    const reading = cameras.list();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await recheckSession();
+    answer(refused(401));
+    await expect(reading).rejects.toThrow('No');
+    expect(sessionState()).toMatchObject({ status: 'signed-in', id: 'ben' });
+
+    request.mockResolvedValueOnce(refused(401));
+    await expect(cameras.list()).rejects.toThrow('No');
+    expect(sessionState()).toEqual({ status: 'signed-out' });
+  });
+
   it('when the user signs out while the session is being checked, the older answer must not undo it', async () => {
     request.mockResolvedValueOnce(session('ann'));
     const { readSession, recheckSession, markSignedOut, sessionState } = await openPage();

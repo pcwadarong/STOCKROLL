@@ -117,14 +117,16 @@ export const accountSwitches = () => switches;
  * @throws as `callApi` does. The session is brought up to date when that was the reason
  */
 export const callAsAccount: typeof callApi = async (path, init) => {
-  const account = accountOf(state);
+  const session = state;
+  const account = accountOf(session);
   try {
     return await callApi(path, {
       ...init,
       ...(account && { headers: { ...init?.headers, 'X-Account-Id': account } }),
     });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) markSignedOut();
+    // A late answer about an earlier session says nothing about the one that replaced it.
+    if (error instanceof ApiError && error.status === 401 && state === session) markSignedOut();
     if (error instanceof ApiError && error.status === 412) await recheckSession();
     throw error;
   }
