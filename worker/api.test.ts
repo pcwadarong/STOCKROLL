@@ -139,6 +139,19 @@ describe('sign-in', () => {
     );
   });
 
+  it('when sign-in starts, Google must let the user choose the account', async () => {
+    const { url } = await read(
+      send(
+        null,
+        'POST',
+        'auth/sign-in/social',
+        { provider: 'google', callbackURL: '/' },
+        { 'Content-Type': 'application/json', Origin: ORIGIN },
+      ),
+    );
+    expect(new URL(url).searchParams.get('prompt')).toBe('select_account');
+  });
+
   it('when a write comes from another site, it must be refused', async () => {
     const response = await send(ann, 'POST', 'records/cameras', SAMPLES.cameras!(''), {
       'Sec-Fetch-Site': 'cross-site',

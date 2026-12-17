@@ -29,7 +29,12 @@ export const createAuth = (env: AuthEnv, origin: string) =>
     baseURL: origin,
     secret: env.BETTER_AUTH_SECRET,
     socialProviders: {
-      google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
+      google: {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        // Without it Google silently picks the account when the browser has only one, such as a work account.
+        prompt: 'select_account',
+      },
     },
     // The app never calls Google after sign-in, so the tokens are only kept unreadable.
     account: { encryptOAuthTokens: true },
