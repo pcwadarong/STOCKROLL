@@ -80,8 +80,20 @@ export const AccountPanel = () => {
           </div>
         </>
       )}
+      {state.status === 'signed-out' && left > 0 && (
+        <>
+          <Text as="p" textStyle="t4Regular" color="fg.neutralMuted">
+            On a shared device? Delete your records before you leave.
+          </Text>
+          <div className={css.actions}>
+            <Button size="small" onClick={() => setDiscarding(true)}>
+              Delete records in this browser
+            </Button>
+          </div>
+        </>
+      )}
       <DiscardGuestRecords
-        open={discarding && state.status === 'signed-in'}
+        open={discarding && (state.status === 'signed-in' || state.status === 'signed-out')}
         onClose={() => setDiscarding(false)}
         onDiscarded={() => setAddFailed(false)}
       />
