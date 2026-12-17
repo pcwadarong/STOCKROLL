@@ -88,10 +88,9 @@ export const onGuestRecordsChange = (listener: () => void) => {
 };
 
 /**
- * Takes records out of this browser: they are safe on the server, or the user discarded them. What
- * another tab added or changed meanwhile was neither sent nor shown to the user, so it stays, with
- * the record it belongs to.
- * @param dropped the records as they were sent or shown
+ * Takes records out of this browser once they are safe on the server. What another tab added or
+ * changed meanwhile is not on the server yet, so it stays, with the record it belongs to.
+ * @param dropped the records as they were sent
  */
 export const dropGuestRecords = (dropped: Tables) => {
   const current = readGuestRecords();
@@ -109,6 +108,32 @@ export const dropGuestRecords = (dropped: Tables) => {
     );
   }
   write(left);
+};
+
+/**
+ * Deletes records the user chose not to keep. There is no other copy, so a record that another tab
+ * changed or added to after the user was asked stays whole: a recipe with every version it has.
+ * @param shown the records as they were when the user was asked
+ * @returns how many were deleted, counted as `countGuestRecords` does
+ */
+export const discardGuestRecords = (shown: Tables) => {
+  const current = readGuestRecords();
+  const changed = (table: string) => {
+    const before = new Set(shown[table]?.map(row => JSON.stringify(row)));
+    return (current[table] ?? []).filter(row => !before.has(JSON.stringify(row)));
+  };
+  const discarded = { ...shown };
+  for (const [table, { partOf }] of guestTables) {
+    if (!partOf) continue;
+    const stays = new Set<unknown>([
+      ...changed(partOf.table).map(row => row.id),
+      ...changed(table).map(row => row[partOf.field]),
+    ]);
+    discarded[table] = (shown[table] ?? []).filter(row => !stays.has(row[partOf.field]));
+  }
+  // Whatever still has a part left here keeps its own row too.
+  dropGuestRecords(discarded);
+  return countGuestRecords(current) - countGuestRecords();
 };
 
 /**

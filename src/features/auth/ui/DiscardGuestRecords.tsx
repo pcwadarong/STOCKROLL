@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import {
   countGuestRecords,
-  dropGuestRecords,
+  discardGuestRecords,
   readGuestRecords,
   setGuestMoveDeclined,
 } from '@/shared/api/guest-store';
@@ -22,7 +22,7 @@ type DiscardGuestRecordsProps = {
 
 /**
  * Asks once more before deleting the records kept in this browser, the only copy there is. It
- * deletes exactly the records it counted: what another tab adds meanwhile stays.
+ * deletes only the records it counted: what another tab adds or changes meanwhile stays.
  *
  * Needs `Snackbar.RootProvider` above it.
  * @param props open state and what to do afterwards
@@ -36,10 +36,10 @@ export const DiscardGuestRecords = ({ open, onClose, onDiscarded }: DiscardGuest
   const count = recordCount(countGuestRecords(shown.records));
 
   const discard = () => {
-    dropGuestRecords(shown.records);
+    const deleted = discardGuestRecords(shown.records);
     setGuestMoveDeclined(false);
     onDiscarded?.();
-    say(`${count} deleted from this browser.`);
+    say(`${recordCount(deleted)} deleted from this browser.`);
   };
 
   return (
