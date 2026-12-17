@@ -111,6 +111,16 @@ describe('records without an account', () => {
     expect(await cameraCollection.list()).toEqual([change, added]);
   });
 
+  it('when records are discarded, one added after they were counted must stay', async () => {
+    await cameraCollection.save(camera('Counted'));
+    const shown = readGuestRecords();
+    const added = await cameraCollection.save(camera('Added'));
+    expect(countGuestRecords(shown)).toBe(1);
+
+    dropGuestRecords(shown);
+    expect(await cameraCollection.list()).toEqual([added]);
+  });
+
   it('when a version stays in this browser, its recipe must stay with it', async () => {
     const { id } = await recipeCollection.save(recipe('Reala'));
     await recipeCollection.save(recipe('Moved'));

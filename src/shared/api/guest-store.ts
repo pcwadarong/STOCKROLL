@@ -61,10 +61,11 @@ const write = (tables: Tables) => {
 /**
  * Counts the records kept in this browser the way the user would: a recipe is one record, however
  * many versions it has.
+ * @param tables records read earlier; left out, what is kept right now
  * @returns the number of records
  */
-export const countGuestRecords = () =>
-  Object.entries(readGuestRecords()).reduce(
+export const countGuestRecords = (tables: Tables = readGuestRecords()) =>
+  Object.entries(tables).reduce(
     (total, [table, rows]) => total + (guestTables.get(table)?.partOf ? 0 : rows.length),
     0,
   );
@@ -87,16 +88,17 @@ export const onGuestRecordsChange = (listener: () => void) => {
 };
 
 /**
- * Takes records out of this browser once they are safe on the server. What another tab added or
- * changed meanwhile is not on the server yet, so it stays, with the record it belongs to.
- * @param moved the records as they were sent
+ * Takes records out of this browser: they are safe on the server, or the user discarded them. What
+ * another tab added or changed meanwhile was neither sent nor shown to the user, so it stays, with
+ * the record it belongs to.
+ * @param dropped the records as they were sent or shown
  */
-export const dropGuestRecords = (moved: Tables) => {
+export const dropGuestRecords = (dropped: Tables) => {
   const current = readGuestRecords();
   const left = Object.fromEntries(
     Object.entries(current).map(([table, rows]) => {
-      const safe = new Set(moved[table]?.map(row => JSON.stringify(row)));
-      return [table, rows.filter(row => !safe.has(JSON.stringify(row)))];
+      const gone = new Set(dropped[table]?.map(row => JSON.stringify(row)));
+      return [table, rows.filter(row => !gone.has(JSON.stringify(row)))];
     }),
   );
   for (const [table, { partOf }] of guestTables) {
