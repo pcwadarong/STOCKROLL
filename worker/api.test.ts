@@ -521,6 +521,19 @@ describe('recipe photos', () => {
     expect(await filesOf('ann', id)).toEqual([]);
   });
 
+  it('when more files are left than one answer can name, all of them must be deleted', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Crowded')));
+    for (const name of ['a', 'b', 'c']) await env.PHOTOS!.put(`ann/${id}/${name}.jpg`, JPEG);
+    const PHOTOS = new Proxy(env.PHOTOS!, {
+      get: (bucket, key) =>
+        key === 'list'
+          ? (options: object) => bucket.list({ ...options, limit: 1 })
+          : Reflect.get(bucket, key),
+    });
+    await read(send(ann, 'DELETE', `records/recipes/${id}`, undefined, {}, { ...env, PHOTOS }));
+    expect(await filesOf('ann', id)).toEqual([]);
+  });
+
   it('when the file cannot be deleted, removing the photo must fail and stay possible', async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Stuck')));
     const { photoPath } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));

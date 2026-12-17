@@ -89,8 +89,13 @@ export const removePhoto = async ({ db, photos }: Bindings, userId: string, reci
  * @param recipeId the deleted recipe
  */
 export const sweepPhotos = async (photos: R2Bucket, userId: string, recipeId: string) => {
-  const { objects } = await photos.list({ prefix: `${userId}/${recipeId}/` });
-  if (objects.length > 0) await photos.delete(objects.map(({ key }) => key));
+  let cursor: string | undefined;
+  do {
+    // One answer names at most 1,000 files, and one delete takes as many.
+    const page = await photos.list({ prefix: `${userId}/${recipeId}/`, cursor });
+    if (page.objects.length > 0) await photos.delete(page.objects.map(({ key }) => key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
 };
 
 /**
