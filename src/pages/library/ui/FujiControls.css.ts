@@ -35,9 +35,9 @@ const tint = (color: string) => `color-mix(in srgb, ${color} 14%, transparent)`;
 const ACROSS = `linear-gradient(to right, ${tint(vars.$color.palette.green500)}, transparent 50%, ${tint(vars.$color.palette.red500)})`;
 const UP_DOWN = `linear-gradient(to bottom, ${tint(vars.$color.palette.blue500)}, transparent 50%, ${tint(vars.$color.palette.yellow500)})`;
 
-// A square of dots, one per step, with the zero lines drawn through the middle. Only the grid
-// takes touch gestures for itself, so dragging on it does not scroll the page and the page still
-// scrolls everywhere else.
+// A square of dots, one per step, with the zero lines drawn through the middle. It is nearly as
+// wide as a phone, so a vertical swipe over it scrolls the page (`TouchGuard`); only the chosen
+// point takes every touch for itself.
 export const grid = style({
   gridArea: 'grid',
   position: 'relative',
@@ -48,7 +48,6 @@ export const grid = style({
   // Dots on top; their tile size is set where the grid is drawn, the tints fill it.
   backgroundImage: `radial-gradient(circle, ${vars.$color.stroke.neutralWeak} 1px, transparent 1px), ${ACROSS}, ${UP_DOWN}`,
   backgroundPosition: 'center',
-  touchAction: 'none',
   cursor: 'crosshair',
   userSelect: 'none',
   WebkitUserSelect: 'none',
@@ -65,8 +64,7 @@ export const grid = style({
   },
 });
 
-// The chosen point: a filled square centered on its step.
-export const marker = style({
+const point = style({
   position: 'absolute',
   zIndex: 1,
   width: vars.$dimension.x3,
@@ -74,13 +72,29 @@ export const marker = style({
   transform: 'translate(-50%, -50%)',
   background: vars.$color.bg.brandSolid,
   border: `1px solid ${vars.$color.bg.layerDefault}`,
-  pointerEvents: 'none',
 });
+
+// The chosen point: a filled square centered on its step, with a finger-sized area around it to
+// grab. The grid handles the press; only the touch behavior differs here.
+export const marker = style([
+  point,
+  {
+    touchAction: 'none',
+    selectors: {
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        inset: `calc(-1 * ${vars.$dimension.x4})`,
+      },
+    },
+  },
+]);
 
 // Where the point was before this edit: the same square, hollow, under the current one.
 export const earlierMarker = style([
-  marker,
+  point,
   {
+    pointerEvents: 'none',
     zIndex: 0,
     background: 'transparent',
     border: `1px solid ${vars.$color.fg.neutralMuted}`,

@@ -66,6 +66,10 @@ globalStyle(`${allDisabled} .seed-segmented-control__item${disabled}:not(${check
 // does not read as a chosen zero. `RecordForm` marks the wrapper.
 globalStyle('html [data-unset] .seed-slider__thumb', { opacity: 0.35 });
 
+// SEED takes every touch on a slider for itself, so a swipe that starts on one cannot scroll the
+// page. Vertical swipes go back to the page; `TouchGuard` keeps them from setting a value.
+globalStyle('html .seed-slider__root', { touchAction: 'pan-y' });
+
 // Dropdown list and action menu: ruled like a card, with a soft shadow so they read as floating
 // above the page.
 globalStyle('html .seed-select__content, html .seed-menu__content', {

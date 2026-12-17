@@ -23,6 +23,7 @@ import { Segments } from '@/shared/ui/Options';
 import { PickField } from '@/shared/ui/PickField';
 import type { FieldControl, FieldControlProps } from '@/shared/ui/RecordForm';
 import { SettingField, TextFallback, useTextFallback } from '@/shared/ui/SettingField';
+import { DRAG_HANDLE, TouchGuard } from '@/shared/ui/TouchGuard';
 import { TextField, TextFieldInput } from 'seed-design/ui/text-field';
 
 import * as css from './FujiControls.css';
@@ -216,7 +217,8 @@ const FujiWhiteBalance = ({ values, onChange, notes, baseline }: FieldControlPro
 
 /**
  * White balance shift as the camera shows it: one grid, red across (more to the right) and blue
- * up (more toward the top). Tap or drag to place the point; arrow keys move it a step.
+ * up (more toward the top). Tap or drag to place the point; arrow keys move it a step. A finger
+ * drags it from the point itself or sideways; a vertical swipe elsewhere scrolls the page.
  */
 const FujiWbShift = ({ values, onChange, notes, baseline }: FieldControlProps) => {
   const r = textOf(values, 'wbShiftR');
@@ -282,61 +284,65 @@ const FujiWbShift = ({ values, onChange, notes, baseline }: FieldControlProps) =
             ))}
           </div>
         ) : (
-          <div className={css.gridFrame}>
-            <span className={css.axisTop} aria-hidden>
-              B+
-            </span>
-            <span className={css.axisLeft} aria-hidden>
-              R−
-            </span>
-            <div
-              role="slider"
-              tabIndex={0}
-              aria-labelledby={labelId}
-              aria-valuemin={WB_SHIFT.min}
-              aria-valuemax={WB_SHIFT.max}
-              aria-valuenow={point?.r}
-              aria-valuetext={point ? shiftLabel(point) : 'Not set'}
-              aria-describedby={`${labelId}-keys`}
-              className={css.grid}
-              // One dot per cell, at the cell's centre, where `shiftPosition` puts the point. The
-              // tints under the dots fill the grid.
-              style={{
-                backgroundSize: `calc(100% / ${SHIFT_CELLS}) calc(100% / ${SHIFT_CELLS}), 100% 100%, 100% 100%`,
-              }}
-              onPointerDown={event => {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                pickAt(event);
-              }}
-              onPointerMove={event => {
-                if (event.currentTarget.hasPointerCapture(event.pointerId)) pickAt(event);
-              }}
-              onKeyDown={keyDown}
-            >
-              {from && (
-                <span
-                  className={css.earlierMarker}
-                  style={{ left: `${from.x * 100}%`, top: `${from.y * 100}%` }}
-                />
-              )}
-              {at && (
-                <span
-                  className={css.marker}
-                  style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
-                />
-              )}
+          <TouchGuard>
+            <div className={css.gridFrame}>
+              <span className={css.axisTop} aria-hidden>
+                B+
+              </span>
+              <span className={css.axisLeft} aria-hidden>
+                R−
+              </span>
+              <div
+                role="slider"
+                tabIndex={0}
+                aria-labelledby={labelId}
+                aria-valuemin={WB_SHIFT.min}
+                aria-valuemax={WB_SHIFT.max}
+                aria-valuenow={point?.r}
+                aria-valuetext={point ? shiftLabel(point) : 'Not set'}
+                aria-describedby={`${labelId}-keys`}
+                className={css.grid}
+                // One dot per cell, at the cell's centre, where `shiftPosition` puts the point. The
+                // tints under the dots fill the grid.
+                style={{
+                  backgroundSize: `calc(100% / ${SHIFT_CELLS}) calc(100% / ${SHIFT_CELLS}), 100% 100%, 100% 100%`,
+                }}
+                onPointerDown={event => {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  event.currentTarget.focus({ preventScroll: true, focusVisible: false });
+                  pickAt(event);
+                }}
+                onPointerMove={event => {
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) pickAt(event);
+                }}
+                onKeyDown={keyDown}
+              >
+                {from && (
+                  <span
+                    className={css.earlierMarker}
+                    style={{ left: `${from.x * 100}%`, top: `${from.y * 100}%` }}
+                  />
+                )}
+                {at && (
+                  <span
+                    className={css.marker}
+                    style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+                    {...DRAG_HANDLE}
+                  />
+                )}
+              </div>
+              <span className={css.axisRight} aria-hidden>
+                R+
+              </span>
+              <span className={css.axisBottom} aria-hidden>
+                B−
+              </span>
+              {/* The axis names and colors show this; the keys are told only to assistive tech. */}
+              <VisuallyHidden id={`${labelId}-keys`}>
+                Left and right change red, up and down change blue.
+              </VisuallyHidden>
             </div>
-            <span className={css.axisRight} aria-hidden>
-              R+
-            </span>
-            <span className={css.axisBottom} aria-hidden>
-              B−
-            </span>
-            {/* The axis names and colors show this; the keys are told only to assistive tech. */}
-            <VisuallyHidden id={`${labelId}-keys`}>
-              Left and right change red, up and down change blue.
-            </VisuallyHidden>
-          </div>
+          </TouchGuard>
         )
       }
     </SettingField>
