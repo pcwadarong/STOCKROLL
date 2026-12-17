@@ -12,6 +12,7 @@ import {
 import { MissingRecord, RecordsGate, useSession } from '@/features/auth';
 import { MESSAGES } from '@/shared/config/messages';
 import { ActionMenu, type ActionMenuItem } from '@/shared/ui/ActionMenu';
+import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { ErrorText } from '@/shared/ui/ErrorText';
@@ -47,7 +48,7 @@ export const RecipeDetailPage = () => {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { state: session } = useSession();
+  const { state: session, error: signInError, signInWithGoogle } = useSession();
   const { recipes, versions, ready, saveRecipe, removeRecipe, reload } = useRecipeLibrary();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -219,7 +220,18 @@ export const RecipeDetailPage = () => {
             <RecipePhoto recipe={recipe} onChanged={reload} />
           ) : (
             session.status === 'signed-out' && (
-              <p className={css.note}>Sign in to add an example photo.</p>
+              <>
+                <p className={css.note}>
+                  Photos are private, so adding an example photo needs an account. The recipe itself
+                  is saved in this browser.
+                </p>
+                <div>
+                  <Button size="small" onClick={() => void signInWithGoogle()}>
+                    Sign in with Google
+                  </Button>
+                </div>
+                {signInError && <ErrorText>{signInError}</ErrorText>}
+              </>
             )
           )}
           {recipe.note && <NoteText>{recipe.note}</NoteText>}

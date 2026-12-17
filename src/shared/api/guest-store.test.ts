@@ -5,7 +5,13 @@ import { recipeCollection, recipeVersionCollection, stripCollection } from '@/en
 
 import { TABLES } from '../../../worker/tables';
 
-import { countGuestRecords, dropGuestRecords, guestTables, readGuestRecords } from './guest-store';
+import {
+  countGuestRecords,
+  discardGuestRecords,
+  dropGuestRecords,
+  guestTables,
+  readGuestRecords,
+} from './guest-store';
 
 const camera = (name: string, values = {}) => ({ name, kind: 'digital', ...values }) as never;
 const recipe = (name: string) => ({ name, system: 'fujifilm', state: 'active' }) as never;
@@ -109,6 +115,34 @@ describe('records without an account', () => {
 
     dropGuestRecords(sent);
     expect(await cameraCollection.list()).toEqual([change, added]);
+  });
+
+  it('when records are discarded, one added after they were counted must stay', async () => {
+    await cameraCollection.save(camera('Counted'));
+    const shown = readGuestRecords();
+    const added = await cameraCollection.save(camera('Added'));
+    expect(countGuestRecords(shown)).toBe(1);
+
+    expect(discardGuestRecords(shown)).toBe(1);
+    expect(await cameraCollection.list()).toEqual([added]);
+  });
+
+  it('when a recipe changed after it was counted, discarding must keep it with every version', async () => {
+    const renamed = await recipeCollection.save(recipe('Reala'));
+    const extended = await recipeCollection.save(recipe('Velvia'));
+    const untouched = await recipeCollection.save(recipe('Astia'));
+    for (const { id } of [renamed, extended, untouched])
+      await recipeVersionCollection.save(version(id, 1));
+    const shown = readGuestRecords();
+    await recipeCollection.save({ ...renamed, name: 'Reala Ace' });
+    await recipeVersionCollection.save(version(extended.id, 2));
+
+    expect(discardGuestRecords(shown)).toBe(1);
+    expect((await recipeCollection.list()).map(row => row.name)).toEqual(['Reala Ace', 'Velvia']);
+    const versions = await recipeVersionCollection.list();
+    expect(versions.filter(row => row.recipeId === renamed.id)).toHaveLength(1);
+    expect(versions.filter(row => row.recipeId === extended.id)).toHaveLength(2);
+    expect(versions).toHaveLength(3);
   });
 
   it('when a version stays in this browser, its recipe must stay with it', async () => {

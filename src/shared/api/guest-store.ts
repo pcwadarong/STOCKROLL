@@ -61,10 +61,11 @@ const write = (tables: Tables) => {
 /**
  * Counts the records kept in this browser the way the user would: a recipe is one record, however
  * many versions it has.
+ * @param tables records read earlier; left out, what is kept right now
  * @returns the number of records
  */
-export const countGuestRecords = () =>
-  Object.entries(readGuestRecords()).reduce(
+export const countGuestRecords = (tables: Tables = readGuestRecords()) =>
+  Object.entries(tables).reduce(
     (total, [table, rows]) => total + (guestTables.get(table)?.partOf ? 0 : rows.length),
     0,
   );
@@ -89,14 +90,14 @@ export const onGuestRecordsChange = (listener: () => void) => {
 /**
  * Takes records out of this browser once they are safe on the server. What another tab added or
  * changed meanwhile is not on the server yet, so it stays, with the record it belongs to.
- * @param moved the records as they were sent
+ * @param dropped the records as they were sent
  */
-export const dropGuestRecords = (moved: Tables) => {
+export const dropGuestRecords = (dropped: Tables) => {
   const current = readGuestRecords();
   const left = Object.fromEntries(
     Object.entries(current).map(([table, rows]) => {
-      const safe = new Set(moved[table]?.map(row => JSON.stringify(row)));
-      return [table, rows.filter(row => !safe.has(JSON.stringify(row)))];
+      const gone = new Set(dropped[table]?.map(row => JSON.stringify(row)));
+      return [table, rows.filter(row => !gone.has(JSON.stringify(row)))];
     }),
   );
   for (const [table, { partOf }] of guestTables) {
@@ -107,6 +108,32 @@ export const dropGuestRecords = (moved: Tables) => {
     );
   }
   write(left);
+};
+
+/**
+ * Deletes records the user chose not to keep. There is no other copy, so a record that another tab
+ * changed or added to after the user was asked stays whole: a recipe with every version it has.
+ * @param shown the records as they were when the user was asked
+ * @returns how many were deleted, counted as `countGuestRecords` does
+ */
+export const discardGuestRecords = (shown: Tables) => {
+  const current = readGuestRecords();
+  const changed = (table: string) => {
+    const before = new Set(shown[table]?.map(row => JSON.stringify(row)));
+    return (current[table] ?? []).filter(row => !before.has(JSON.stringify(row)));
+  };
+  const discarded = { ...shown };
+  for (const [table, { partOf }] of guestTables) {
+    if (!partOf) continue;
+    const stays = new Set<unknown>([
+      ...changed(partOf.table).map(row => row.id),
+      ...changed(table).map(row => row[partOf.field]),
+    ]);
+    discarded[table] = (shown[table] ?? []).filter(row => !stays.has(row[partOf.field]));
+  }
+  // Whatever still has a part left here keeps its own row too.
+  dropGuestRecords(discarded);
+  return countGuestRecords(current) - countGuestRecords();
 };
 
 /**

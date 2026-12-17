@@ -19,13 +19,15 @@ type ConfirmDialogProps = {
   children: ReactNode;
   /**
    * The choices, most consequential last. Each closes the dialog and then runs `onSelect`.
-   * A Cancel button is always added in front.
+   * The button that only closes the dialog is always added in front.
    */
   actions: readonly { label: string; primary?: boolean; onSelect: () => void }[];
+  /** Words the button that only closes the dialog. */
+  cancelLabel?: string;
 };
 
 /**
- * Modal question with one or more answers and a Cancel. Use it before anything that cannot be
+ * Modal question with one or more answers and a way to leave things as they are. Use it before anything that cannot be
  * undone, or when a save can mean more than one thing.
  * @param props open state, title, explanation and the available actions
  */
@@ -35,6 +37,7 @@ export const ConfirmDialog = ({
   title,
   children,
   actions,
+  cancelLabel = 'Cancel',
 }: ConfirmDialogProps) => (
   <AlertDialogRoot open={open} onOpenChange={onOpenChange}>
     <AlertDialogContent>
@@ -43,7 +46,7 @@ export const ConfirmDialog = ({
         <AlertDialogDescription>{children}</AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button onClick={() => onOpenChange(false)}>{cancelLabel}</Button>
         {actions.map(({ label, primary, onSelect }) => (
           <Button
             key={label}

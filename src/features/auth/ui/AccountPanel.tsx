@@ -10,15 +10,20 @@ import { Panel } from '@/shared/ui/Panel';
 import { recordCount, useGuestRecordCount } from '../model/use-guest-records';
 import { useSession } from '../model/use-session';
 
+import { DiscardGuestRecords } from './DiscardGuestRecords';
+
+import * as css from './AccountPanel.css';
+
 /**
  * The account as a panel of its own, for the Me screen: who is signed in and a way out, or a way
- * in. The title bar's `AccountMenu` does the same on wide screens.
+ * in. Records still waiting in this browser can be added or deleted here. The title bar's `AccountMenu` does the same on wide screens.
  */
 export const AccountPanel = () => {
   const { state, error, signInWithGoogle, signOut } = useSession();
   const left = useGuestRecordCount();
   const [adding, setAdding] = useState(false);
   const [addFailed, setAddFailed] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
 
   const add = () => {
     setAdding(true);
@@ -65,13 +70,33 @@ export const AccountPanel = () => {
           <Text as="p" textStyle="t4Regular" color="fg.neutralMuted">
             {recordCount(left)} in this browser {left === 1 ? 'is' : 'are'} not in your account.
           </Text>
-          <div>
+          <div className={css.actions}>
             <Button size="small" loading={adding} onClick={add}>
               Add to my account
+            </Button>
+            <Button size="small" disabled={adding} onClick={() => setDiscarding(true)}>
+              Discard
             </Button>
           </div>
         </>
       )}
+      {state.status === 'signed-out' && left > 0 && (
+        <>
+          <Text as="p" textStyle="t4Regular" color="fg.neutralMuted">
+            On a shared device? Delete your records before you leave.
+          </Text>
+          <div className={css.actions}>
+            <Button size="small" onClick={() => setDiscarding(true)}>
+              Delete records in this browser
+            </Button>
+          </div>
+        </>
+      )}
+      <DiscardGuestRecords
+        open={discarding && (state.status === 'signed-in' || state.status === 'signed-out')}
+        onClose={() => setDiscarding(false)}
+        onDiscarded={() => setAddFailed(false)}
+      />
       {addFailed && (
         <ErrorText>Could not move your records. They are still in this browser.</ErrorText>
       )}
