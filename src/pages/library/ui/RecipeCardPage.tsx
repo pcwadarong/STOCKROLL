@@ -19,7 +19,7 @@ import {
   SYSTEMS,
   versionsOf,
 } from '@/entities/recipe';
-import { SignInGate } from '@/features/auth';
+import { MissingRecord, RecordsGate } from '@/features/auth';
 import { fileSizeText } from '@/shared/lib/file-size-text';
 import { Button } from '@/shared/ui/Button';
 import { Control, SwatchRow } from '@/shared/ui/Control';
@@ -91,17 +91,19 @@ export const RecipeCardPage = () => {
     return (
       <PageShell back={`/recipes/${id}`} title="Recipe card" tabs={false}>
         <PageHeader title="Recipe card" />
-        <SignInGate what="recipes">
+        <RecordsGate what="recipes">
           <Panel>
-            <EmptyState title={ready ? 'Nothing to show' : 'Loading'}>
-              {!ready
-                ? 'One moment.'
-                : recipe
+            {ready && !recipe ? (
+              <MissingRecord what="recipe" />
+            ) : (
+              <EmptyState title={ready ? 'Nothing to show' : 'Loading'}>
+                {ready
                   ? 'This recipe has no settings yet, so there is no card to make.'
-                  : 'This recipe no longer exists.'}
-            </EmptyState>
+                  : 'One moment.'}
+              </EmptyState>
+            )}
           </Panel>
-        </SignInGate>
+        </RecordsGate>
       </PageShell>
     );
 

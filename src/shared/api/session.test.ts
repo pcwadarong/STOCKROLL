@@ -6,7 +6,10 @@ const request = vi.fn<typeof fetch>();
 const openPage = async () => {
   vi.resetModules();
   const { createCollection } = await import('./collection');
-  return { ...(await import('./session')), cameras: createCollection('cameras') };
+  return {
+    ...(await import('./session')),
+    cameras: createCollection('cameras', { defaults: {} }),
+  };
 };
 
 const session = (id: string) => Response.json({ user: { id, email: `${id}@example.com` } });
@@ -42,6 +45,85 @@ describe('session', () => {
     await expect(cameras.list()).rejects.toThrow('could not be reached');
     await expect(cameras.count()).rejects.toThrow('could not be reached');
     await expect(cameras.save({ name: 'X-T50' } as never)).rejects.toThrow('could not be reached');
+  });
+
+  describe('with storage', () => {
+    beforeEach(() => {
+      const kept = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => kept.set(key, value),
+        removeItem: (key: string) => kept.delete(key),
+      });
+    });
+
+    it('when a signed-out visitor returns offline, their records must still open', async () => {
+      request.mockResolvedValueOnce(Response.json(null));
+      const first = await openPage();
+      await first.cameras.save({ name: 'X-T50' } as never);
+
+      request.mockRejectedValue(new TypeError('Failed to fetch'));
+      const { readSession, cameras } = await openPage();
+      expect(await readSession()).toEqual({ status: 'signed-out' });
+      expect(await cameras.count()).toBe(1);
+    });
+
+    it('when a signed-in user returns offline, they must not be taken for a visitor', async () => {
+      request.mockResolvedValueOnce(Response.json(null));
+      await (await openPage()).readSession();
+      request.mockResolvedValueOnce(session('ann'));
+      await (await openPage()).readSession();
+
+      request.mockRejectedValue(new TypeError('Failed to fetch'));
+      expect(await (await openPage()).readSession()).toEqual({ status: 'unreachable' });
+    });
+
+    it('when an answer comes too late to count, it must not count on the next visit either', async () => {
+      request.mockResolvedValueOnce(session('ann'));
+      const { readSession, recheckSession, markSignedOut } = await openPage();
+      await readSession();
+      request.mockResolvedValueOnce(session('ann'));
+      const checking = recheckSession();
+      markSignedOut();
+      await checking;
+
+      request.mockRejectedValue(new TypeError('Failed to fetch'));
+      expect(await (await openPage()).readSession()).toEqual({ status: 'signed-out' });
+    });
+
+    it('when another tab switched accounts, records in this browser must not go to the new one unasked', async () => {
+      request.mockResolvedValueOnce(Response.json(null));
+      const { cameras, recheckSession, sessionState } = await openPage();
+      await cameras.save({ name: 'X-T50' } as never);
+      const { moveGuestRecords } = await import('./move-guest-records');
+      const { countGuestRecords } = await import('./guest-store');
+      request.mockResolvedValueOnce(session('ann'));
+      await recheckSession();
+
+      request.mockResolvedValueOnce(refused(412)).mockResolvedValueOnce(session('ben'));
+      await expect(moveGuestRecords(true)).rejects.toThrow('No');
+      expect(request.mock.calls[2]![1]!.headers).toMatchObject({ 'X-Account-Id': 'ann' });
+      expect(sessionState()).toMatchObject({ id: 'ben' });
+      expect(countGuestRecords()).toBe(1);
+    });
+
+    it('when records are moved, they must leave this browser only after the server confirms', async () => {
+      request.mockResolvedValueOnce(Response.json(null));
+      const { cameras } = await openPage();
+      await cameras.save({ name: 'X-T50' } as never);
+      const { moveGuestRecords } = await import('./move-guest-records');
+      const { countGuestRecords } = await import('./guest-store');
+
+      request.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await expect(moveGuestRecords(false)).rejects.toThrow();
+      request.mockResolvedValueOnce(Response.json({ imported: false }));
+      expect(await moveGuestRecords(false)).toEqual({ status: 'occupied' });
+      expect(countGuestRecords()).toBe(1);
+
+      request.mockResolvedValueOnce(Response.json({ imported: true }));
+      expect(await moveGuestRecords(true)).toEqual({ status: 'moved', count: 1 });
+      expect(countGuestRecords()).toBe(0);
+    });
   });
 });
 

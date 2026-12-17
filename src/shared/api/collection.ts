@@ -1,4 +1,5 @@
 import { ApiError } from './client';
+import { createGuestCollection, type GuestRules } from './guest-store';
 import { callAsAccount, readSession } from './session';
 
 export type Row = { id: string };
@@ -21,26 +22,25 @@ export type ListQuery = {
 
 export type Collection<T extends Row> = {
   /**
-   * Lists every record the signed-in user owns, oldest first. Empty when signed out. For screens
-   * that need the whole set at once (matching gear to a photo, choosing recipes for a strip); a
+   * Lists every record, oldest first: the account's when signed in, this browser's otherwise. For
+   * screens that need the whole set at once (matching gear to a photo, choosing recipes for a strip); a
    * list screen uses `page`.
    */
   list: () => Promise<T[]>;
   /**
    * Reads one stretch of a narrowed, ordered list, with the number of records that match in all.
-   * Empty when signed out. A stretch that starts past the last match comes back empty, with the
-   * real total.
+   * A stretch that starts past the last match comes back empty, with the real total.
    */
   page: (query: ListQuery) => Promise<{ rows: T[]; total: number }>;
-  /** Counts the records that hold the given values, without reading them. 0 when signed out. */
+  /** Counts the records that hold the given values, without reading them. */
   count: (filters?: Readonly<Record<string, string>>) => Promise<number>;
-  /** Reads one record, or null when it does not exist (or the user is signed out). */
+  /** Reads one record, or null when it does not exist. */
   get: (id: string) => Promise<T | null>;
   /** Reads the records whose field holds one of the values, in no promised order. */
   where: (field: string, values: readonly string[]) => Promise<T[]>;
-  /** Inserts the draft when it has no id, otherwise updates that record. Requires sign-in. */
+  /** Inserts the draft when it has no id, otherwise updates that record. */
   save: (draft: Draft<T>) => Promise<T>;
-  /** Deletes one record for good. Requires sign-in. */
+  /** Deletes one record for good, and whatever belongs to it. */
   remove: (id: string) => Promise<void>;
 };
 
@@ -51,37 +51,24 @@ const isSignedIn = async () => {
   return status === 'signed-in';
 };
 
-/**
- * Creates a record store for one table. The server limits records to their owner
- * (`worker/records.ts`). Records exist only for signed-in users: there is no device-local copy, so
- * a signed-out visitor sees an empty list and cannot save.
- * @param table table name as the server knows it
- * @returns read, save and remove operations
- */
-export const createCollection = <T extends Row>(table: string): Collection<T> => {
+/** The records of one table in the user's account. The server limits them to their owner. */
+const createServerCollection = <T extends Row>(table: string): Collection<T> => {
   const base = `records/${table}`;
   const one = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
   return {
-    list: async () => ((await isSignedIn()) ? callAsAccount<T[]>(base) : []),
+    list: () => callAsAccount<T[]>(base),
 
-    page: async query =>
-      (await isSignedIn())
-        ? callAsAccount<{ rows: T[]; total: number }>(`${base}/page`, {
-            method: 'POST',
-            body: query,
-          })
-        : { rows: [], total: 0 },
+    page: query =>
+      callAsAccount<{ rows: T[]; total: number }>(`${base}/page`, { method: 'POST', body: query }),
 
     count: async filters => {
-      if (!(await isSignedIn())) return 0;
       const body = { filters };
       return (await callAsAccount<{ total: number }>(`${base}/count`, { method: 'POST', body }))
         .total;
     },
 
     get: async id => {
-      if (!(await isSignedIn())) return null;
       try {
         return await callAsAccount<T>(one(id));
       } catch (error) {
@@ -90,21 +77,44 @@ export const createCollection = <T extends Row>(table: string): Collection<T> =>
       }
     },
 
-    where: async (field, values) =>
-      values.length > 0 && (await isSignedIn())
-        ? callAsAccount<T[]>(`${base}/where`, { method: 'POST', body: { field, values } })
-        : [],
+    where: (field, values) =>
+      callAsAccount<T[]>(`${base}/where`, { method: 'POST', body: { field, values } }),
 
-    save: async ({ id, ...values }) => {
-      if (!(await isSignedIn())) throw new Error('Sign in to save records');
-      return id
+    save: ({ id, ...values }) =>
+      id
         ? callAsAccount<T>(one(id), { method: 'PATCH', body: values })
-        : callAsAccount<T>(base, { method: 'POST', body: values });
-    },
+        : callAsAccount<T>(base, { method: 'POST', body: values }),
 
     remove: async id => {
-      if (!(await isSignedIn())) throw new Error('Sign in to delete records');
       await callAsAccount(one(id), { method: 'DELETE' });
     },
+  };
+};
+
+/**
+ * Creates a record store for one table. Signed in, records live in the account
+ * (`worker/records.ts`). Without an account they live in this browser only, and move to the
+ * account on sign-in (`move-guest-records.ts`).
+ * @param table table name as the server knows it
+ * @param rules what the database does for this table, for records kept in the browser
+ * @returns read, save and remove operations
+ */
+export const createCollection = <T extends Row>(
+  table: string,
+  rules: GuestRules,
+): Collection<T> => {
+  const server = createServerCollection<T>(table);
+  const guest = createGuestCollection<T>(table, rules);
+  const current = async () => ((await isSignedIn()) ? server : guest);
+
+  return {
+    list: async () => (await current()).list(),
+    page: async query => (await current()).page(query),
+    count: async filters => (await current()).count(filters),
+    get: async id => (await current()).get(id),
+    where: async (field, values) =>
+      values.length > 0 ? (await current()).where(field, values) : [],
+    save: async draft => (await current()).save(draft),
+    remove: async id => (await current()).remove(id),
   };
 };

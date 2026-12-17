@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Collection, Draft, Row } from '../api/collection';
-import { onAuthChange } from '../api/session';
+import { onRecordsReplaced } from '../api/move-guest-records';
 
 /**
  * Loads a collection and keeps it in sync after saves and sign-in changes.
@@ -33,7 +33,7 @@ export const useCollection = <T extends Row>(collection: Collection<T>) => {
         () => active && setStatus('error'),
       );
     void load();
-    const stop = onAuthChange(() => void load());
+    const stop = onRecordsReplaced(() => void load());
     return () => {
       active = false;
       stop();

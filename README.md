@@ -11,7 +11,7 @@ pnpm install
 pnpm dev
 ```
 
-Framing works with that alone. Accounts, gear and recipes need the backend as well. Put these in `.dev.vars` and run `pnpm dev:api` in a second terminal:
+Framing works with that alone, and gear and recipes are kept in the browser. Accounts need the backend as well. Put these in `.dev.vars` and run `pnpm dev:api` in a second terminal:
 
 ```bash
 BETTER_AUTH_SECRET=      # openssl rand -base64 32

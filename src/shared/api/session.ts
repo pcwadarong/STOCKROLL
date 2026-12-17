@@ -27,6 +27,38 @@ const change = (next: SessionState) => {
   listeners.forEach(listener => listener());
 };
 
+// Offline, the server cannot say who this is. A visitor who was signed out on the last visit still
+// is — signing in needs the server — and keeps working with the records in this browser.
+const SIGNED_OUT_KEY = 'stockroll:signed-out';
+
+const remember = (signedOut: boolean) => {
+  try {
+    if (signedOut) localStorage.setItem(SIGNED_OUT_KEY, '1');
+    else localStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    // Without storage there are no records in this browser either.
+  }
+};
+
+const wasSignedOut = () => {
+  try {
+    return localStorage.getItem(SIGNED_OUT_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Forgets that the last visit was signed out. Called before leaving for Google: if the server
+ * cannot be reached on the way back, someone who just signed in must not be taken for a visitor.
+ */
+export const expectSignIn = () => remember(false);
+
+/** Remembers an answer once it is accepted: one that came too late must not count next time. */
+const rememberAnswer = ({ status }: SessionState) => {
+  if (status === 'signed-in' || status === 'signed-out') remember(status === 'signed-out');
+};
+
 const ask = async (): Promise<SessionState> => {
   try {
     const answer = await callApi<{ user: { id: string; email: string } } | null>(
@@ -42,12 +74,16 @@ const ask = async (): Promise<SessionState> => {
 
 /**
  * Reads the session. Every caller shares one answer; the server is asked again only while it could
- * not be reached, and by `recheckSession`.
+ * not be reached, and by `recheckSession`. A visitor known to be signed out stays so without the
+ * server.
  * @returns the session state, never `loading`
  */
 export const readSession = (): Promise<SessionState> => {
-  reading ??= ask().then(next => {
-    if (next.status === 'unreachable') reading = undefined;
+  reading ??= ask().then(answer => {
+    const unreachable = answer.status === 'unreachable';
+    if (unreachable) reading = undefined;
+    rememberAnswer(answer);
+    const next: SessionState = unreachable && wasSignedOut() ? { status: 'signed-out' } : answer;
     change(next);
     return next;
   });
@@ -70,6 +106,7 @@ export const recheckSession = async () => {
   // Signed out or answered elsewhere while this was on its way, which makes it the older answer.
   if (state !== before || next.status === 'unreachable') return;
   reading = Promise.resolve(next);
+  rememberAnswer(next);
   if (next.status !== before.status || accountOf(next) !== accountOf(before)) change(next);
 };
 
@@ -98,6 +135,7 @@ export const onSessionChange = (listener: () => void) => {
 export const markSignedOut = () => {
   const next: SessionState = { status: 'signed-out' };
   reading = Promise.resolve(next);
+  remember(true);
   if (state.status !== 'signed-out') change(next);
 };
 

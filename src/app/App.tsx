@@ -2,7 +2,7 @@ import { Snackbar } from '@seed-design/react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 import { AppUpdate } from '@/features/app-update';
-import { useAccountSwitches } from '@/features/auth';
+import { GuestRecordsMove, useAccountSwitches } from '@/features/auth';
 import { EditorStoreProvider, useHasOpenPhotos } from '@/features/frame-photo';
 import { EditorPage } from '@/pages/editor';
 import { LandingPage } from '@/pages/landing';
@@ -47,6 +47,9 @@ const Screens = () => (
   </Routes>
 );
 
+// Its question is about the account that was signed in; the next one is asked afresh.
+const GuestMove = () => <GuestRecordsMove key={useAccountSwitches()} />;
+
 /**
  * App root. The editor store sits above the routes so an opened photo survives a trip to a
  * registration page and back. The snackbar provider wraps everything so the tab bar can keep
@@ -58,6 +61,7 @@ export const App = () => (
       <EditorStoreProvider>
         <Screens />
         <Updates />
+        <GuestMove />
       </EditorStoreProvider>
     </BrowserRouter>
     <Snackbar.Region>

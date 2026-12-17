@@ -76,8 +76,27 @@ export const MAX_VERSIONS = 30;
 /** How close to the cap the remaining count starts being shown, so the limit is no surprise. */
 const LOW_SLOTS = 5;
 
-export const recipeCollection = createCollection<Recipe>('recipes');
-export const recipeVersionCollection = createCollection<RecipeVersion>('recipe_versions');
+export const recipeCollection = createCollection<Recipe>('recipes', {
+  defaults: {
+    name: null,
+    system: 'fujifilm',
+    baseSimulation: null,
+    state: 'candidate',
+    isFavorite: false,
+    note: null,
+  },
+  // The same order as `list_rank` in the database (worker/migrations).
+  rank: { field: 'state', order: ['active', 'candidate', 'archived'] },
+  searched: ['name', 'baseSimulation', 'note'],
+});
+
+export const recipeVersionCollection = createCollection<RecipeVersion>('recipe_versions', {
+  defaults: { recipeId: null, version: null, settings: {}, sourceUrl: null },
+  partOf: { table: 'recipes', field: 'recipeId' },
+  // Two tabs can both build "the next version".
+  accepts: ({ recipeId, version }, others) =>
+    !others.some(other => other.recipeId === recipeId && other.version === version),
+});
 
 /**
  * Reads a recipe's system, treating records saved before systems existed as Fujifilm.

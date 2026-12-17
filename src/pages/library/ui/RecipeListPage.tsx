@@ -13,7 +13,7 @@ import {
   systemOf,
   SYSTEMS,
 } from '@/entities/recipe';
-import { SignInGate } from '@/features/auth';
+import { GuestNotice, RecordsGate } from '@/features/auth';
 import { MESSAGES } from '@/shared/config/messages';
 import { activePicks, type ListFilter, listFilter } from '@/shared/lib/pick-filter';
 import { useCollectionPage } from '@/shared/lib/use-collection-page';
@@ -94,7 +94,8 @@ export const RecipeListPage = () => {
     <PageShell title="Recipes">
       <PageHeader title="Recipes" />
 
-      <SignInGate what="recipes">
+      <RecordsGate what="recipes">
+        <GuestNotice />
         <RecipeTabs />
 
         <Panel
@@ -204,7 +205,7 @@ export const RecipeListPage = () => {
             </>
           )}
         </Panel>
-      </SignInGate>
+      </RecordsGate>
     </PageShell>
   );
 };
