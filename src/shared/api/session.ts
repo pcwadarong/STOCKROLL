@@ -9,21 +9,31 @@ export type SessionState =
   | { status: 'unavailable' }
   | { status: 'unreachable' }
   | { status: 'signed-out' }
-  | { status: 'signed-in'; email: string };
+  | { status: 'signed-in'; id: string; email: string };
 
 let state: SessionState = { status: 'loading' };
 let reading: Promise<SessionState> | undefined;
 const listeners = new Set<() => void>();
 
+let lastAccount: string | undefined;
+let switches = 0;
+
 const change = (next: SessionState) => {
   state = next;
+  if (next.status === 'signed-in') {
+    if (lastAccount && lastAccount !== next.id) switches += 1;
+    lastAccount = next.id;
+  }
   listeners.forEach(listener => listener());
 };
 
 const ask = async (): Promise<SessionState> => {
   try {
-    const answer = await callApi<{ user: { email: string } } | null>('auth/get-session');
-    return answer ? { status: 'signed-in', email: answer.user.email } : { status: 'signed-out' };
+    const answer = await callApi<{ user: { id: string; email: string } } | null>(
+      'auth/get-session',
+    );
+    if (!answer) return { status: 'signed-out' };
+    return { status: 'signed-in', id: answer.user.id, email: answer.user.email };
   } catch (error) {
     const missing = error instanceof ApiError && error.status === 503;
     return { status: missing ? 'unavailable' : 'unreachable' };
@@ -31,8 +41,8 @@ const ask = async (): Promise<SessionState> => {
 };
 
 /**
- * Reads the session. The server is asked once per page load and every caller shares the answer;
- * it is asked again only while it could not be reached.
+ * Reads the session. Every caller shares one answer; the server is asked again only while it could
+ * not be reached, and by `recheckSession`.
  * @returns the session state, never `loading`
  */
 export const readSession = (): Promise<SessionState> => {
@@ -42,6 +52,25 @@ export const readSession = (): Promise<SessionState> => {
     return next;
   });
   return reading;
+};
+
+const accountOf = (session: SessionState) =>
+  session.status === 'signed-in' ? session.id : undefined;
+
+/**
+ * Asks the server again, because another tab may have signed out or switched accounts. Nothing is
+ * announced unless the answer differs, and a server that cannot be reached leaves the state as it
+ * was: a dropped connection must not close a form someone is filling in.
+ */
+export const recheckSession = async () => {
+  const before = state;
+  // The first answer is still on its way, or this deployment has no accounts at all.
+  if (before.status === 'loading' || before.status === 'unavailable') return;
+  const next = await ask();
+  // Signed out or answered elsewhere while this was on its way, which makes it the older answer.
+  if (state !== before || next.status === 'unreachable') return;
+  reading = Promise.resolve(next);
+  if (next.status !== before.status || accountOf(next) !== accountOf(before)) change(next);
 };
 
 /**
@@ -73,22 +102,59 @@ export const markSignedOut = () => {
 };
 
 /**
- * Runs a callback whenever the user turns out to be signed in or out after having been the other.
- * The first answer of a page load is not a change: whatever needs it waits for `readSession`.
+ * Counts how often a different account took over while the page was open. What is on screen then
+ * belongs to the previous one, so it has to be opened afresh.
+ * @returns the count, 0 until it first happens
+ */
+export const accountSwitches = () => switches;
+
+/**
+ * Calls the server about the signed-in account's records or photos. The account this page knows
+ * goes along, so the server can refuse when the browser has switched to another one since.
+ * @param path path under `/api/`
+ * @param init see `callApi`
+ * @returns the JSON answer
+ * @throws as `callApi` does. The session is brought up to date when that was the reason
+ */
+export const callAsAccount: typeof callApi = async (path, init) => {
+  const account = accountOf(state);
+  try {
+    return await callApi(path, {
+      ...init,
+      ...(account && { headers: { ...init?.headers, 'X-Account-Id': account } }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) markSignedOut();
+    if (error instanceof ApiError && error.status === 412) await recheckSession();
+    throw error;
+  }
+};
+
+/**
+ * Runs a callback whenever the user turns out to be signed in, signed out or on another account
+ * after having been something else. The first answer of a page load is not a change: whatever needs
+ * it waits for `readSession`.
  * @param callback invoked after the session changed
  * @returns a function that stops listening
  */
 export const onAuthChange = (callback: () => void) => {
-  let before = state.status;
+  let before = state;
   return onSessionChange(() => {
-    const changed = before !== 'loading' && before !== state.status;
-    before = state.status;
+    const changed =
+      before.status !== 'loading' &&
+      (before.status !== state.status || accountOf(before) !== accountOf(state));
+    before = state;
     if (changed) callback();
   });
 };
 
-// An installed app that opened offline picks its session up when the connection returns.
-if (typeof window !== 'undefined')
+if (typeof window !== 'undefined') {
+  // An installed app that opened offline picks its session up when the connection returns.
   window.addEventListener('online', () => {
     if (state.status === 'unreachable') void readSession();
   });
+  // Accounts are switched in another tab, so coming back to this one is when it may be out of date.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void recheckSession();
+  });
+}

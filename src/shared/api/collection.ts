@@ -1,5 +1,5 @@
-import { ApiError, callApi } from './client';
-import { markSignedOut, readSession } from './session';
+import { ApiError } from './client';
+import { callAsAccount, readSession } from './session';
 
 export type Row = { id: string };
 export type Draft<T extends Row> = Omit<T, 'id'> & { id?: string };
@@ -51,16 +51,6 @@ const isSignedIn = async () => {
   return status === 'signed-in';
 };
 
-/** Calls the server, noticing when the session has ended since it was read. */
-const call: typeof callApi = async (path, init) => {
-  try {
-    return await callApi(path, init);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) markSignedOut();
-    throw error;
-  }
-};
-
 /**
  * Creates a record store for one table. The server limits records to their owner
  * (`worker/records.ts`). Records exist only for signed-in users: there is no device-local copy, so
@@ -73,23 +63,27 @@ export const createCollection = <T extends Row>(table: string): Collection<T> =>
   const one = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
   return {
-    list: async () => ((await isSignedIn()) ? call<T[]>(base) : []),
+    list: async () => ((await isSignedIn()) ? callAsAccount<T[]>(base) : []),
 
     page: async query =>
       (await isSignedIn())
-        ? call<{ rows: T[]; total: number }>(`${base}/page`, { method: 'POST', body: query })
+        ? callAsAccount<{ rows: T[]; total: number }>(`${base}/page`, {
+            method: 'POST',
+            body: query,
+          })
         : { rows: [], total: 0 },
 
     count: async filters => {
       if (!(await isSignedIn())) return 0;
       const body = { filters };
-      return (await call<{ total: number }>(`${base}/count`, { method: 'POST', body })).total;
+      return (await callAsAccount<{ total: number }>(`${base}/count`, { method: 'POST', body }))
+        .total;
     },
 
     get: async id => {
       if (!(await isSignedIn())) return null;
       try {
-        return await call<T>(one(id));
+        return await callAsAccount<T>(one(id));
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
@@ -98,19 +92,19 @@ export const createCollection = <T extends Row>(table: string): Collection<T> =>
 
     where: async (field, values) =>
       values.length > 0 && (await isSignedIn())
-        ? call<T[]>(`${base}/where`, { method: 'POST', body: { field, values } })
+        ? callAsAccount<T[]>(`${base}/where`, { method: 'POST', body: { field, values } })
         : [],
 
     save: async ({ id, ...values }) => {
       if (!(await isSignedIn())) throw new Error('Sign in to save records');
       return id
-        ? call<T>(one(id), { method: 'PATCH', body: values })
-        : call<T>(base, { method: 'POST', body: values });
+        ? callAsAccount<T>(one(id), { method: 'PATCH', body: values })
+        : callAsAccount<T>(base, { method: 'POST', body: values });
     },
 
     remove: async id => {
       if (!(await isSignedIn())) throw new Error('Sign in to delete records');
-      await call(one(id), { method: 'DELETE' });
+      await callAsAccount(one(id), { method: 'DELETE' });
     },
   };
 };

@@ -198,6 +198,23 @@ describe('sign-in', () => {
     expect((await send(eve, 'GET', 'records/cameras')).headers.getSetCookie()).toEqual([]);
   });
 
+  it('when a request that extends the session fails, the browser must still get the new cookie', async () => {
+    const fay = await signIn('fay');
+    const response = await send(fay, 'GET', 'records/cameras/missing');
+    expect(response.status).toBe(404);
+    expect(response.headers.getSetCookie().join()).toContain('better-auth.session_token=');
+  });
+
+  it('when the screen was opened by another account, nothing must be saved or read', async () => {
+    const asAnn = { 'X-Account-Id': 'ann' };
+    const draft = { name: 'Typed as ann', kind: 'digital' };
+    expect((await send(ben, 'POST', 'records/cameras', draft, asAnn)).status).toBe(412);
+    expect((await send(ben, 'GET', 'records/cameras', undefined, asAnn)).status).toBe(412);
+    const saved = await read(send(ben, 'GET', 'records/cameras'));
+    expect(saved.map((row: { name: string }) => row.name)).not.toContain('Typed as ann');
+    expect((await send(ann, 'GET', 'records/cameras', undefined, asAnn)).status).toBe(200);
+  });
+
   it('when a write comes from another site, it must be refused', async () => {
     const response = await send(ann, 'POST', 'records/cameras', SAMPLES.cameras!(''), {
       'Sec-Fetch-Site': 'cross-site',

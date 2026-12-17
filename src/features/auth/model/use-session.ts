@@ -1,7 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { callApi } from '@/shared/api/client';
-import { markSignedOut, onSessionChange, readSession, sessionState } from '@/shared/api/session';
+import {
+  accountSwitches,
+  markSignedOut,
+  onSessionChange,
+  readSession,
+  sessionState,
+} from '@/shared/api/session';
 
 export type { SessionState } from '@/shared/api/session';
 
@@ -47,3 +53,10 @@ export const useSession = () => {
 
   return { state, error, signInWithGoogle, signOut };
 };
+
+/**
+ * Tells when another account took over while the page was open. Used as a `key`, it opens the
+ * screens afresh, so one account's records and half-filled forms never carry over to the next.
+ * @returns a number that changes with every switch
+ */
+export const useAccountSwitches = () => useSyncExternalStore(onSessionChange, accountSwitches);
