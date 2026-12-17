@@ -29,6 +29,7 @@ import { ErrorText } from '@/shared/ui/ErrorText';
 import { Chips, Segments } from '@/shared/ui/Options';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Panel } from '@/shared/ui/Panel';
+import { TouchGuard } from '@/shared/ui/TouchGuard';
 import { useFoldedStage } from '@/shared/ui/use-folded-stage';
 import * as bench from '@/shared/ui/workbench.css';
 import { AppBar } from '@/widgets/app-bar';
@@ -203,27 +204,31 @@ export const RecipeCardPage = () => {
                     label="Text size"
                     hint="100% is the largest that still fits on the card."
                   >
-                    <Slider
-                      {...CARD_TEXT_SIZE}
-                      values={[style.textSize]}
-                      onValuesChange={([textSize]) =>
-                        textSize !== undefined && update({ textSize })
-                      }
-                      getAriaLabel={() => 'Text size'}
-                      getAriaValuetext={value => `${value}%`}
-                      getValueIndicatorLabel={({ value }) => `${value}%`}
-                    />
-                  </Control>
-                  {photos.length > 0 && (
-                    <Control label="Darken photos">
+                    <TouchGuard>
                       <Slider
-                        {...CARD_DIM}
-                        values={[style.dim]}
-                        onValuesChange={([dim]) => dim !== undefined && update({ dim })}
-                        getAriaLabel={() => 'How much the photos are darkened'}
+                        {...CARD_TEXT_SIZE}
+                        values={[style.textSize]}
+                        onValuesChange={([textSize]) =>
+                          textSize !== undefined && update({ textSize })
+                        }
+                        getAriaLabel={() => 'Text size'}
                         getAriaValuetext={value => `${value}%`}
                         getValueIndicatorLabel={({ value }) => `${value}%`}
                       />
+                    </TouchGuard>
+                  </Control>
+                  {photos.length > 0 && (
+                    <Control label="Darken photos">
+                      <TouchGuard>
+                        <Slider
+                          {...CARD_DIM}
+                          values={[style.dim]}
+                          onValuesChange={([dim]) => dim !== undefined && update({ dim })}
+                          getAriaLabel={() => 'How much the photos are darkened'}
+                          getAriaValuetext={value => `${value}%`}
+                          getValueIndicatorLabel={({ value }) => `${value}%`}
+                        />
+                      </TouchGuard>
                     </Control>
                   )}
                 </>

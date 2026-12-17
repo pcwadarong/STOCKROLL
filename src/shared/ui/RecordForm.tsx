@@ -16,6 +16,7 @@ import type { RecordField, RecordValues } from '../lib/record-field';
 import { Segments } from './Options';
 import { PickField } from './PickField';
 import { type FieldNote, SettingField, TextFallback, useTextFallback } from './SettingField';
+import { TouchGuard } from './TouchGuard';
 
 import { labelTitle } from './label.css';
 import * as css from './RecordForm.css';
@@ -208,7 +209,9 @@ const ScaleField = ({ field, value, onChange, notes, was }: PickedProps) => {
             />
           </div>
         ) : (
-          <ScaleSlider label={field.label} scale={scale} value={value} onChange={onChange} />
+          <TouchGuard>
+            <ScaleSlider label={field.label} scale={scale} value={value} onChange={onChange} />
+          </TouchGuard>
         )
       }
     </SettingField>
