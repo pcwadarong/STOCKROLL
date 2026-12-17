@@ -5,7 +5,7 @@ import { recipeCollection, recipeVersionCollection, stripCollection } from '@/en
 
 import { TABLES } from '../../../worker/tables';
 
-import { countGuestRecords, guestTables, readGuestRecords } from './guest-store';
+import { countGuestRecords, dropGuestRecords, guestTables, readGuestRecords } from './guest-store';
 
 const camera = (name: string, values = {}) => ({ name, kind: 'digital', ...values }) as never;
 const recipe = (name: string) => ({ name, system: 'fujifilm', state: 'active' }) as never;
@@ -98,6 +98,35 @@ describe('records without an account', () => {
     await recipeCollection.remove(gone.id);
     expect((await recipeVersionCollection.list()).map(row => row.recipeId)).toEqual([kept.id]);
     expect(await stripCollection.count()).toBe(1);
+  });
+
+  it('when a record changed after it was sent, the change must stay in this browser', async () => {
+    const edited = await cameraCollection.save(camera('Edited'));
+    await cameraCollection.save(camera('Untouched'));
+    const sent = readGuestRecords();
+    const change = await cameraCollection.save({ ...edited, note: 'From another tab' });
+    const added = await cameraCollection.save(camera('Added'));
+
+    dropGuestRecords(sent);
+    expect(await cameraCollection.list()).toEqual([change, added]);
+  });
+
+  it('when a version stays in this browser, its recipe must stay with it', async () => {
+    const { id } = await recipeCollection.save(recipe('Reala'));
+    await recipeCollection.save(recipe('Moved'));
+    const first = await recipeVersionCollection.save(version(id, 1));
+    const sent = readGuestRecords();
+    await recipeVersionCollection.save({ ...first, settings: { grain: 'Strong' } });
+
+    dropGuestRecords(sent);
+    expect((await recipeCollection.list()).map(row => row.name)).toEqual(['Reala']);
+  });
+
+  it('when a recipe is no longer here, a version of it must be refused', async () => {
+    const { id } = await recipeCollection.save(recipe('Reala'));
+    dropGuestRecords(readGuestRecords());
+    await expect(recipeVersionCollection.save(version(id, 2))).rejects.toThrow('not found');
+    expect(readGuestRecords()).toEqual({});
   });
 
   it('when what is stored cannot be read, it must count as no records', () => {

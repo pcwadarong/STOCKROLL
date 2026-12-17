@@ -87,19 +87,27 @@ export const onGuestRecordsChange = (listener: () => void) => {
 };
 
 /**
- * Takes records out of this browser once they are safe on the server. Anything another tab added
- * meanwhile stays.
- * @param moved the records that were sent
+ * Takes records out of this browser once they are safe on the server. What another tab added or
+ * changed meanwhile is not on the server yet, so it stays, with the record it belongs to.
+ * @param moved the records as they were sent
  */
-export const dropGuestRecords = (moved: Tables) =>
-  write(
-    Object.fromEntries(
-      Object.entries(readGuestRecords()).map(([table, rows]) => {
-        const gone = new Set(moved[table]?.map(row => row.id));
-        return [table, rows.filter(row => !gone.has(row.id))];
-      }),
-    ),
+export const dropGuestRecords = (moved: Tables) => {
+  const current = readGuestRecords();
+  const left = Object.fromEntries(
+    Object.entries(current).map(([table, rows]) => {
+      const safe = new Set(moved[table]?.map(row => JSON.stringify(row)));
+      return [table, rows.filter(row => !safe.has(JSON.stringify(row)))];
+    }),
   );
+  for (const [table, { partOf }] of guestTables) {
+    if (!partOf || !left[table]?.length) continue;
+    const needed = new Set(left[table].map(row => row[partOf.field]));
+    left[partOf.table] = (current[partOf.table] ?? []).filter(
+      row => needed.has(row.id) || left[partOf.table]?.includes(row),
+    );
+  }
+  write(left);
+};
 
 /**
  * Tells whether the user already chose not to add these records to the account.
@@ -208,6 +216,11 @@ export const createGuestCollection = <T extends Row>(
         createdAt: current?.createdAt ?? now,
         updatedAt: now,
       };
+      // Another tab may have moved the recipe to an account. A version left without it would be
+      // refused by the server, and every later move from this browser with it.
+      const { partOf } = rules;
+      if (partOf && !tables[partOf.table]?.some(row => row.id === saved[partOf.field]))
+        throw new Error('The record this belongs to was not found');
       const others = all.filter(row => row.id !== saved.id);
       if (rules.accepts && !rules.accepts(saved, others))
         throw new Error('A value is missing or not allowed');

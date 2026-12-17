@@ -471,6 +471,45 @@ describe('import', () => {
     expect(await all(fay, 'films')).toHaveLength(1);
   });
 
+  it('when a record comes again, the newest change must win', async () => {
+    const lee = await signIn('lee');
+    const sendCamera = (name: string, updatedAt: string) =>
+      importTo(lee, false, { cameras: [{ ...records.cameras[0], name, updatedAt }] });
+    await read(sendCamera('First', '2026-12-02T00:00:00.000Z'));
+    await read(sendCamera('Older', '2026-12-01T00:00:00.000Z'));
+    expect((await all(lee, 'cameras'))[0].name).toBe('First');
+    await read(sendCamera('Newer', '2026-12-03T00:00:00.000Z'));
+    const [camera, ...others] = await all(lee, 'cameras');
+    expect(others).toEqual([]);
+    expect(camera).toMatchObject({ name: 'Newer', createdAt: made });
+
+    await read(send(lee, 'PATCH', `records/cameras/${camera.id}`, { name: 'In the account' }));
+    await read(sendCamera('Stale', '2026-12-04T00:00:00.000Z'));
+    expect((await all(lee, 'cameras'))[0].name).toBe('In the account');
+  });
+
+  it('when the account already used a version number, the version must get the next one', async () => {
+    const mia = await signIn('mia');
+    await read(importTo(mia));
+    const [{ id }] = await all(mia, 'recipes');
+    const own = { recipeId: id, version: 2, settings: { grain: 'Strong' } };
+    await read(send(mia, 'POST', 'records/recipe_versions', own));
+
+    const later = { id: 'v2', recipeId: 'r', version: 2, settings: { grain: 'Off' } };
+    const sent = { recipes: records.recipes, recipe_versions: [...records.recipe_versions, later] };
+    await read(importTo(mia, true, sent));
+    // Sent once more: it must not take yet another number.
+    await read(importTo(mia, true, sent));
+    const kept = (await all(mia, 'recipe_versions'))
+      .map((row: typeof own) => [row.version, row.settings.grain])
+      .sort();
+    expect(kept).toEqual([
+      [1, 'Weak'],
+      [2, 'Strong'],
+      [3, 'Off'],
+    ]);
+  });
+
   it('when two accounts import from one browser, each must get its own copy', async () => {
     const gus = await signIn('gus');
     const hal = await signIn('hal');
