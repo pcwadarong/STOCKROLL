@@ -69,6 +69,61 @@ export const FUJI_RANGES: Readonly<Record<string, Scale>> = {
   wbShiftB: { min: -9, max: 9, step: 1 },
 };
 
+/**
+ * Ricoh's Image Control options in the GR IV menu's order (manual, p. 94–95). The GR III and IIIx
+ * have the same ones except the two Cinema looks. The GR IV Monochrome has a list of its own,
+ * which is not here.
+ */
+export const RICOH_IMAGE_CONTROLS = [
+  'Standard',
+  'Vivid',
+  'Monotone',
+  'Soft Monotone',
+  'Hard Monotone',
+  'Hi-Contrast B&W',
+  'Negative Film',
+  'Positive Film',
+  'Cinema (Yellow)',
+  'Cinema (Green)',
+  'Cross Processing',
+  'Bleach Bypass',
+  'Retro',
+  'HDR Tone',
+] as const;
+
+/** Looks only the GR IV has, marked as such where the list is picked from. */
+const GR_IV_ONLY: readonly string[] = ['Cinema (Yellow)', 'Cinema (Green)'];
+
+/**
+ * White balance settings of the GR III, IIIx and IV, in menu order and spelled as the manuals
+ * spell them. The color temperature is not a name here: it is stored as "5600K".
+ */
+export const RICOH_WHITE_BALANCES = [
+  'Auto White Balance',
+  'Multi Auto White Balance',
+  'Auto WB (Warmth Pri.)',
+  'Auto WB (White Pri.)',
+  'Daylight',
+  'Shade',
+  'Cloudy',
+  'Fl. - Daylight Color',
+  'Fl. - Daylight White',
+  'Fl. - Cool White',
+  'Fl. - Warm White',
+  'Tungsten',
+  'CTE',
+  'Manual White Balance',
+  'Custom 1',
+  'Custom 2',
+  'Custom 3',
+] as const;
+
+/**
+ * The stops of an Image Control parameter. Ricoh's GR Blog gives ±4 for the GR III; the manuals
+ * name no range, and no GR IV recipe seen goes beyond it.
+ */
+const RICOH_STEPS: Scale = { min: -4, max: 4, step: 1 };
+
 type SystemSpec = {
   label: string;
   /** What this system calls a look, used as the field label in the frame editor. */
@@ -93,18 +148,25 @@ const text = (key: string, label: string, placeholder?: string): RecordField => 
   placeholder,
 });
 
-const scale = (key: string, label: string): RecordField => ({
+const scale = (
+  key: string,
+  label: string,
+  stops: Scale | undefined = FUJI_RANGES[key],
+): RecordField => ({ key, label, type: 'scale', scale: stops });
+
+const segmented = (key: string, label: string, values: readonly string[]): RecordField => ({
   key,
   label,
-  type: 'scale',
-  scale: FUJI_RANGES[key],
+  type: 'segmented',
+  options: choices(values),
 });
 
-// Field sets mirror each camera's menu. Only the Fujifilm list was checked against a camera, so
-// only Fujifilm picks its values the way the camera menu does (segments, sliders); every value is
-// still stored as text, and one the control cannot show stays text. The other systems were
-// written from memory and keep free text, so a menu that differs by model or firmware can still
-// be recorded as shown — correct the labels here if a menu disagrees.
+// Field sets mirror each camera's menu. Fujifilm was checked against a camera and its manual,
+// Ricoh against its manuals only, so those two pick their values the way the camera menu does
+// (segments, sliders); every value is still stored as text, and one the control cannot show
+// stays text. The other systems were written from memory and keep free text, so a menu that
+// differs by model or firmware can still be recorded as shown — correct the labels here if a
+// menu disagrees.
 // Order matters for `systemOfCamera`: the first matching pattern wins.
 export const SYSTEMS: Record<RecipeSystem, SystemSpec> = {
   fujifilm: {
@@ -176,25 +238,69 @@ export const SYSTEMS: Record<RecipeSystem, SystemSpec> = {
     label: 'Ricoh GR',
     lookLabel: 'Image control',
     cameraPattern: /ricoh|\bGR\b|\bGR ?(II|III|IV)/i,
-    baseLooks: [],
+    baseLooks: RICOH_IMAGE_CONTROLS,
+    // One set for the GR III, IIIx and IV. Which parameters a look offers differs, but the
+    // manuals do not say how, so none is hidden: an absent one is simply left unset.
     fields: [
-      text('simulation', 'Image control', 'Positive Film, Negative Film, Hi-Contrast B&W…'),
-      text('saturation', 'Saturation', '-4 to +4'),
-      text('hue', 'Hue', '-4 to +4'),
-      text('highLowKey', 'High/Low key', '-4 to +4'),
-      text('contrast', 'Contrast', '-4 to +4'),
-      text('contrastHighlight', 'Contrast (highlight)', '-4 to +4'),
-      text('contrastShadow', 'Contrast (shadow)', '-4 to +4'),
-      text('sharpness', 'Sharpness', '-4 to +4'),
-      text('shading', 'Shading', '-4 to +4'),
-      text('clarity', 'Clarity', '-4 to +4'),
-      text('toning', 'Toning (monotone)'),
-      text('filterEffect', 'Filter effect (monotone)'),
-      text('grainEffect', 'Grain effect', 'Off, 1, 2, 3'),
-      text('whiteBalance', 'White balance', 'Auto, Daylight, CT…'),
-      text('wbCompensation', 'WB compensation', 'A/B and G/M'),
-      text('exposureCompensation', 'Exposure compensation', '+1/3 EV'),
-      text('customSlot', 'User mode', 'U1–U3'),
+      ...grouped('Look', [
+        {
+          key: 'simulation',
+          label: 'Image control',
+          type: 'select',
+          options: RICOH_IMAGE_CONTROLS.map(value => ({
+            value,
+            label: GR_IV_ONLY.includes(value) ? `${value} · GR IV` : value,
+          })),
+        },
+        // Drawn together as one setting (`RICOH_CONTROLS`). The size is a GR IV setting; its
+        // three steps come from GR IV recipes, not from the manual.
+        segmented('grainEffect', 'Grain effect', ['Off', '1', '2', '3']),
+        segmented('grainSize', 'Grain size', ['1', '2', '3']),
+      ]),
+      ...grouped('White balance', [
+        text('whiteBalance', 'White balance', 'Auto White Balance, Daylight, 5600K…'),
+        text('wbCompensation', 'WB compensation', 'A:2 G:1'),
+      ]),
+      ...grouped('Color and tone', [
+        scale('saturation', 'Saturation', RICOH_STEPS),
+        scale('hue', 'Hue', RICOH_STEPS),
+        scale('highLowKey', 'High/Low key', RICOH_STEPS),
+        scale('contrast', 'Contrast', RICOH_STEPS),
+        scale('contrastHighlight', 'Contrast (highlight)', RICOH_STEPS),
+        scale('contrastShadow', 'Contrast (shadow)', RICOH_STEPS),
+        scale('sharpness', 'Sharpness', RICOH_STEPS),
+        scale('shading', 'Shading', RICOH_STEPS),
+        scale('clarity', 'Clarity', RICOH_STEPS),
+      ]),
+      // Some looks only, and rarely used, so they stay out of the way of the rest.
+      ...grouped('For some looks', [
+        // The manuals name these but not their choices.
+        text('toning', 'Toning', 'As the camera shows it'),
+        text('filterEffect', 'Filter effect', 'As the camera shows it'),
+        text('hdrToneLevel', 'HDR tone level', 'As the camera shows it'),
+        text('colorTone', 'Color tone', 'As the camera shows it'),
+      ]),
+      ...grouped('Corrections', [
+        segmented('highlightCorrection', 'Highlight correction', ['Auto', 'On', 'Off']),
+        // Five choices do not fit side by side on a phone: "Medium" was cut off at 360px.
+        {
+          key: 'shadowCorrection',
+          label: 'Shadow correction',
+          type: 'select',
+          options: choices(['Auto', 'Low', 'Medium', 'High', 'Off']),
+        },
+        segmented('peripheralCorrection', 'Peripheral illumination correction', ['On', 'Off']),
+        {
+          key: 'noiseReduction',
+          label: 'High-ISO noise reduction',
+          type: 'select',
+          options: choices(['Auto', 'Low', 'Medium', 'High', 'Custom', 'Off']),
+        },
+      ]),
+      ...grouped('In the camera', [
+        text('exposureCompensation', 'Exposure compensation', '+1/3 EV'),
+        text('customSlot', 'User mode', 'U1–U3, BOX 1–6'),
+      ]),
     ],
   },
   canon: {

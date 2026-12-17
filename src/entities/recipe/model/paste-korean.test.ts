@@ -100,4 +100,21 @@ describe('parseRecipeText (Korean)', () => {
     expect(settings).toEqual({});
     expect(flags).toEqual([]);
   });
+
+  it('when a Ricoh GR recipe is written in Korean, it must fill the same fields', () => {
+    expect(
+      parseRecipeText(
+        'ricoh',
+        '화상 컨트롤: 포지티브 필름\n채도 +2\n키: -1\n콘트라스트(하이라이트): -2\n섀도 보정: 약\n화이트 밸런스: 일광, A:2 G:1',
+      ).settings,
+    ).toEqual({
+      simulation: 'Positive Film',
+      saturation: '+2',
+      highLowKey: '-1',
+      contrastHighlight: '-2',
+      shadowCorrection: 'Low',
+      whiteBalance: 'Daylight',
+      wbCompensation: 'A:2 G:1',
+    });
+  });
 });

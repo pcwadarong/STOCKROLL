@@ -28,7 +28,7 @@ import { ErrorText } from '@/shared/ui/ErrorText';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Panel } from '@/shared/ui/Panel';
 import { PickField } from '@/shared/ui/PickField';
-import { type FieldNote, RecordForm } from '@/shared/ui/RecordForm';
+import { type FieldControl, type FieldNote, RecordForm } from '@/shared/ui/RecordForm';
 import { PageShell } from '@/widgets/page-shell';
 
 import {
@@ -41,8 +41,15 @@ import { useRecipeLibrary } from '../model/use-recipe-library';
 
 import { FUJI_CONTROLS } from './FujiControls';
 import { flagText, PasteSettings } from './PasteSettings';
+import { RICOH_CONTROLS } from './RicohControls';
 
 import * as css from './LibraryPage.css';
+
+/** Controls that stand in for plain inputs, for the systems whose menu is known. */
+const CONTROLS: Partial<Record<RecipeSystem, readonly FieldControl[]>> = {
+  fujifilm: FUJI_CONTROLS,
+  ricoh: RICOH_CONTROLS,
+};
 
 /**
  * What the form is for. Chosen on the detail screen before editing, so the form never has to ask
@@ -187,7 +194,15 @@ const RecipeEditForm = ({
       {error && <ErrorText>{error}</ErrorText>}
 
       {/* First on the form: pasting is the quickest way in, and it was easy to miss lower down. */}
-      {editsSettings && <PasteSettings system={system} wipes={wipes} onFill={fill} />}
+      {editsSettings && (
+        <PasteSettings
+          system={system}
+          wipes={wipes}
+          onFill={fill}
+          // The system is fixed once a recipe has settings.
+          onSystem={mode === 'new' ? next => change('system', next) : undefined}
+        />
+      )}
 
       {editsDetails && (
         <RecordForm
@@ -214,7 +229,7 @@ const RecipeEditForm = ({
             values={values}
             onChange={change}
             notes={guessed}
-            controls={system === 'fujifilm' ? FUJI_CONTROLS : undefined}
+            controls={CONTROLS[system]}
             // What changed is shown against the version being edited. A new recipe, or the first
             // version of one, has nothing to compare with — every value would read as new.
             baseline={mode !== 'new' && version ? initial : undefined}

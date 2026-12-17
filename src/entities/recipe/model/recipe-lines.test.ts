@@ -91,6 +91,14 @@ describe('formatRecipeText', () => {
       contrastHighlight: '-1',
       contrastShadow: '+3',
       toning: 'Sepia',
+      grainEffect: '2',
+      grainSize: '3',
+      whiteBalance: 'Auto WB (White Pri.)',
+      wbCompensation: 'A:10 M:4',
+      highlightCorrection: 'On',
+      shadowCorrection: 'Low',
+      peripheralCorrection: 'On',
+      noiseReduction: 'Off',
     };
     expect(parseRecipeText('ricoh', formatRecipeText('x', 'ricoh', settings)).settings).toEqual(
       settings,

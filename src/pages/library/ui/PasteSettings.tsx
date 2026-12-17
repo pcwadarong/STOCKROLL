@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
+  betterSystem,
   type ParsedRecipeText,
   parseRecipeText,
   type PasteFlag,
   type RecipeSystem,
+  SYSTEMS,
 } from '@/entities/recipe';
 import { Button } from '@/shared/ui/Button';
 import { TextField, TextFieldTextarea } from 'seed-design/ui/text-field';
@@ -23,6 +25,12 @@ export const flagText = ({ kind, from, to }: PasteFlag) =>
     repeat: `Also given as ${from}`,
   })[kind];
 
+// The first lines show that a whole recipe can be typed on one line.
+const PLACEHOLDERS: Partial<Record<RecipeSystem, string>> = {
+  fujifilm: 'classic neg dr400 wb auto r+3 b-5\nHighlight: -1  Shadow: +1',
+  ricoh: 'positive film wb auto a2 g1\nSaturation: +1  Contrast (highlight): -2',
+};
+
 type PasteSettingsProps = {
   /** System whose fields the text is read into. */
   system: RecipeSystem;
@@ -36,6 +44,11 @@ type PasteSettingsProps = {
    * included) and what to check among them.
    */
   onFill: (parsed: ParsedRecipeText) => void;
+  /**
+   * Switches the recipe to another system. Left out when the system is fixed, in which case a
+   * text written for another one is only pointed out.
+   */
+  onSystem?: (system: RecipeSystem) => void;
 };
 
 /**
@@ -45,23 +58,28 @@ type PasteSettingsProps = {
  * lists only the lines that could not be used.
  * @param props the camera system and the handler that receives what the text yielded
  */
-export const PasteSettings = ({ system, wipes, onFill }: PasteSettingsProps) => {
+export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettingsProps) => {
   const [text, setText] = useState('');
   const [shown, setShown] = useState<{
     parsed: ParsedRecipeText;
     system: RecipeSystem;
     wipes: number;
+    /** Another system the text seems to be written for. */
+    better: RecipeSystem | undefined;
   } | null>(null);
   // The pasted text stays for another try, but a result is only shown for the fields it filled:
   // switching system or copying from another recipe empties them.
-  const result = shown?.system === system && shown.wipes === wipes ? shown.parsed : null;
+  const current = shown?.system === system && shown.wipes === wipes ? shown : null;
+  const result = current?.parsed ?? null;
+  const better = current?.better;
 
-  const fill = () => {
-    const parsed = parseRecipeText(system, text);
-    setShown({ parsed, system, wipes });
+  const fill = (into: RecipeSystem) => {
+    const parsed = parseRecipeText(into, text);
+    setShown({ parsed, system: into, wipes, better: betterSystem(into, text) });
     onFill(parsed);
   };
 
+  const resultRef = useRef<HTMLDivElement>(null);
   const filled = result ? Object.keys(result.settings).length : 0;
 
   return (
@@ -72,19 +90,39 @@ export const PasteSettings = ({ system, wipes, onFill }: PasteSettingsProps) => 
         value={text}
         onValueChange={({ value }) => setText(value)}
       >
-        <TextFieldTextarea
-          placeholder={'Classic Neg.\nWhite Balance: Auto, R+3 B-5\nHighlight: -1  Shadow: +1'}
-        />
+        <TextFieldTextarea placeholder={PLACEHOLDERS[system]} />
       </TextField>
       <div className={css.toolbar}>
-        <Button size="small" disabled={!text.trim()} onClick={fill}>
+        <Button size="small" disabled={!text.trim()} onClick={() => fill(system)}>
           Fill in fields
         </Button>
       </div>
       {/* What was filled is marked under each field below. Only what could not be used is
           listed here, and announced, because it shows up nowhere else. */}
-      <div role="status" className={css.pasteResult}>
+      <div ref={resultRef} role="status" tabIndex={-1} className={css.pasteResult}>
         {result && filled === 0 && <p className={css.pasteCount}>Nothing filled in</p>}
+        {better && (
+          <div className={css.pasteGroup}>
+            <p className={css.note}>
+              This reads like a {SYSTEMS[better].label} recipe, not {SYSTEMS[system].label}.
+            </p>
+            {onSystem && (
+              <div className={css.toolbar}>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    onSystem(better);
+                    fill(better);
+                    // The button goes away with the suggestion; keyboard focus stays here.
+                    resultRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  Switch to {SYSTEMS[better].label}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         {result && result.unread.length > 0 && (
           <section className={css.pasteGroup}>
             <h4 className={css.pasteCount}>Not used {result.unread.length}</h4>

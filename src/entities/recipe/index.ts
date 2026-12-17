@@ -32,7 +32,12 @@ export {
   shiftSummary,
   WB_SHIFT,
 } from './model/fuji-controls';
-export { type ParsedRecipeText, parseRecipeText, type PasteFlag } from './model/parse-recipe-text';
+export {
+  betterSystem,
+  type ParsedRecipeText,
+  parseRecipeText,
+  type PasteFlag,
+} from './model/parse-recipe-text';
 export {
   blankSettings,
   DETAIL_FIELDS,
@@ -56,6 +61,12 @@ export {
 } from './model/recipe';
 export { cardFileSizes, type CardPhotoSize, photoAtCorner } from './model/recipe-card';
 export { formatRecipeText, type RecipeLine, recipeLines } from './model/recipe-lines';
+export {
+  compensationLabel,
+  compensationText,
+  readCompensation,
+  WB_COMPENSATION,
+} from './model/ricoh-controls';
 export {
   gridCells,
   type GridPoint,
@@ -86,6 +97,7 @@ export {
   FUJI_SIMULATIONS,
   FUJI_WHITE_BALANCES,
   type RecipeSystem,
+  RICOH_WHITE_BALANCES,
   systemOfCamera,
   SYSTEMS,
 } from './model/systems';

@@ -24,6 +24,82 @@ export const KOREAN_LABELS = {
   exposureCompensation: ['노출 보정', '노출보정'],
 } as const satisfies Record<string, readonly string[]>;
 
+/**
+ * Labels per Ricoh setting, keyed by field. The first of each is what the GR IV's Korean manual
+ * calls it; the rest are common spellings.
+ */
+export const KOREAN_RICOH_LABELS = {
+  simulation: ['화상 컨트롤', '이미지 컨트롤'],
+  grainEffect: ['입자감', '그레인 효과', '그레인'],
+  grainSize: ['입자 크기', '그레인 크기'],
+  toning: ['조색', '토닝'],
+  filterEffect: ['필터 효과'],
+  hdrToneLevel: ['HDR톤 효과'],
+  colorTone: ['색조'],
+  whiteBalance: ['화이트 밸런스', '화밸'],
+  wbCompensation: [
+    '화이트 밸런스 보정',
+    '미세 조정',
+    '화이트 밸런스 시프트',
+    'WB 시프트',
+    '화밸 시프트',
+  ],
+  saturation: ['채도'],
+  hue: ['색상'],
+  highLowKey: ['키', '하이 로우 키'],
+  contrast: ['콘트라스트', '대비'],
+  contrastHighlight: ['콘트라스트 (하이라이트)', '하이라이트 대비', '하이라이트 콘트라스트'],
+  contrastShadow: ['콘트라스트 (섀도)', '콘트라스트 (섀도우)', '섀도우 대비', '섀도우 콘트라스트'],
+  sharpness: ['샤프니스', '선명도'],
+  shading: ['음영', '비네팅'],
+  clarity: ['명료도', '클래리티'],
+  highlightCorrection: ['하이라이트 보정'],
+  shadowCorrection: ['섀도 보정', '섀도우 보정'],
+  peripheralCorrection: ['주변 광량 보정'],
+  noiseReduction: ['고감도 노이즈 감소', '노이즈 감소'],
+  exposureCompensation: ['노출 보정', '노출보정'],
+} as const satisfies Record<string, readonly string[]>;
+
+/** Ricoh's Image Control looks as the GR IV's Korean manual names them. */
+export const KOREAN_IMAGE_CONTROLS: Record<string, readonly string[]> = {
+  Standard: ['표준'],
+  Vivid: ['비비드'],
+  Monotone: ['모노톤'],
+  'Soft Monotone': ['소프트 모노톤'],
+  'Hard Monotone': ['하드 모노톤'],
+  'Hi-Contrast B&W': ['하이 콘트라스트 흑백'],
+  'Negative Film': ['네거티브 필름', '네가티브 필름'],
+  'Positive Film': ['포지티브 필름'],
+  'Cinema (Yellow)': ['시네마톤 옐로', '시네마 옐로', '시네마 옐로우'],
+  'Cinema (Green)': ['시네마톤 그린', '시네마 그린'],
+  'Cross Processing': ['크로스 프로세스'],
+  'Bleach Bypass': ['블리치 바이패스'],
+  Retro: ['복고풍', '레트로'],
+  'HDR Tone': ['HDR톤'],
+};
+
+/** Words for the Ricoh values that are picked from a short list, as the same manual has them. */
+export const KOREAN_RICOH_WORDS = {
+  switch: { On: ['켜짐', '켬', '온'], Off: ['꺼짐', '끔', '오프', '없음'] },
+  auto: { Auto: ['자동', '오토'] },
+  level: { Low: ['약'], Medium: ['중'], High: ['강'] },
+  grain: { '1': ['약'], '2': ['중'], '3': ['강'] },
+  whiteBalance: {
+    'Auto White Balance': ['오토', '자동', '오토 화이트밸런스'],
+    'Auto WB (Warmth Pri.)': ['오토 WB 따뜻함 우선', '따뜻함 우선'],
+    'Auto WB (White Pri.)': ['오토 WB 화이트 우선', '화이트 우선'],
+    Daylight: ['일광', '태양광', '주광'],
+    Shade: ['그늘'],
+    Cloudy: ['흐림'],
+    'Fl. - Daylight Color': ['주광색 형광등'],
+    'Fl. - Daylight White': ['주백색 형광등'],
+    'Fl. - Cool White': ['백색 형광등'],
+    'Fl. - Warm White': ['전구색 형광등'],
+    Tungsten: ['백열등'],
+    'Manual White Balance': ['수동 화이트 밸런스', '수동'],
+  },
+} as const;
+
 /** Film simulation names, keyed by the name the form lists. */
 export const KOREAN_SIMULATIONS: Record<string, readonly string[]> = {
   'PROVIA / Standard': ['프로비아', '프로비아 스탠다드', '스탠다드'],
