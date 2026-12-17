@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import worker, { type Env } from './index';
+import type { Env } from './env';
+import worker from './index';
 
 const SHELL = '<!doctype html><div id="root"></div>';
 

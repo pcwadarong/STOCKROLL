@@ -10,8 +10,16 @@
     // /assets file opened in the address bar would get the page with the /assets cache header.
     // Every path without a file goes to worker/index.ts instead.
   },
+  // Better Auth needs AsyncLocalStorage.
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "stockroll", "migrations_dir": "worker/migrations" },
+  ],
+  // Private: no public address. worker/recipe-photos.ts is the only way to a photo.
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "stockroll-recipe-photos" }],
   "workers_dev": true,
   "preview_urls": true,
-  // Required for Worker Previews (one per pull request). Empty: previews use the top-level settings.
+  // Required for Worker Previews (one per pull request). Previews do not get the bindings above, so
+  // an empty block means a preview without accounts: the frame editor works, sign-in does not.
   "previews": {},
 }
