@@ -37,7 +37,10 @@ export type Strip = {
 };
 
 // The table keeps the name it was created with: strips were first called kits.
-export const stripCollection = createCollection<Strip>('recipe_kits');
+export const stripCollection = createCollection<Strip>('recipe_kits', {
+  defaults: { name: null, slots: {}, note: null },
+  searched: ['name', 'note'],
+});
 
 /**
  * Names a strip started as a copy of another, so the two can be told apart in the list.

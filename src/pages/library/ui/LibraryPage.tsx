@@ -18,7 +18,7 @@ import {
   lensCollection,
   statusNote,
 } from '@/entities/gear';
-import { SignInGate } from '@/features/auth';
+import { GuestNotice, MissingRecord, RecordsGate } from '@/features/auth';
 import type { Collection, ListOrder, Row } from '@/shared/api/collection';
 import { MESSAGES } from '@/shared/config/messages';
 import { activePicks, type ListFilter } from '@/shared/lib/pick-filter';
@@ -202,13 +202,15 @@ const GearForm = ({ section, initial, onSave, onDelete, onDone }: GearFormProps)
 /** What a section's list is narrowed to. It belongs to the section it was set in. */
 type Narrowing = { kind: string; values: Record<string, string>; query: string };
 
-const Waiting = ({ status }: { status: 'loading' | 'missing' | 'error' }) =>
+type WaitingProps = { status: 'loading' | 'missing' | 'error'; what: string };
+
+const Waiting = ({ status, what }: WaitingProps) =>
   status === 'error' ? (
     <ErrorText>{MESSAGES.loadFailed}</ErrorText>
+  ) : status === 'missing' ? (
+    <MissingRecord what={what} />
   ) : (
-    <EmptyState title={status === 'loading' ? 'Loading' : 'Not found'}>
-      {status === 'loading' ? 'One moment.' : 'This item no longer exists.'}
-    </EmptyState>
+    <EmptyState title="Loading">One moment.</EmptyState>
   );
 
 type GearListProps = {
@@ -362,7 +364,7 @@ const GearDetail = ({ kind, section, id }: { kind: string; section: Section; id:
           </div>
         </>
       ) : (
-        status !== 'ready' && <Waiting status={status} />
+        status !== 'ready' && <Waiting status={status} what={section.singular} />
       )}
     </Panel>
   );
@@ -378,7 +380,7 @@ const GearEdit = ({ kind, section, id, onDone }: GearEditProps) => {
   return (
     <Panel title={isNew ? `Add ${section.singular}` : `Edit ${section.singular}`}>
       {!isNew && !item ? (
-        status !== 'ready' && <Waiting status={status} />
+        status !== 'ready' && <Waiting status={status} what={section.singular} />
       ) : (
         <GearForm
           key={`${kind}:${id}`}
@@ -462,7 +464,8 @@ export const LibraryPage = ({ editing: editRoute = false }: { editing?: boolean 
         ))}
       </nav>
 
-      <SignInGate what="cameras, lenses and films">
+      <RecordsGate what="cameras, lenses and films">
+        {id === undefined && <GuestNotice />}
         {id === undefined ? (
           <GearList
             key={kind}
@@ -480,7 +483,7 @@ export const LibraryPage = ({ editing: editRoute = false }: { editing?: boolean 
         ) : (
           <GearDetail key={`${kind}:${id}`} kind={kind} section={section} id={id} />
         )}
-      </SignInGate>
+      </RecordsGate>
     </PageShell>
   );
 };

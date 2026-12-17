@@ -9,7 +9,7 @@ import {
   versionSlots,
   versionsOf,
 } from '@/entities/recipe';
-import { SignInGate } from '@/features/auth';
+import { MissingRecord, RecordsGate, useSession } from '@/features/auth';
 import { MESSAGES } from '@/shared/config/messages';
 import { ActionMenu, type ActionMenuItem } from '@/shared/ui/ActionMenu';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
@@ -47,6 +47,7 @@ export const RecipeDetailPage = () => {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { state: session } = useSession();
   const { recipes, versions, ready, saveRecipe, removeRecipe, reload } = useRecipeLibrary();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -68,13 +69,15 @@ export const RecipeDetailPage = () => {
     return (
       <PageShell back="/recipes" title="Recipe">
         <PageHeader title="Recipe" />
-        <SignInGate what="recipes">
+        <RecordsGate what="recipes">
           <Panel>
-            <EmptyState title={ready ? 'Not found' : 'Loading'}>
-              {ready ? 'This recipe no longer exists.' : 'One moment.'}
-            </EmptyState>
+            {ready ? (
+              <MissingRecord what="recipe" />
+            ) : (
+              <EmptyState title="Loading">One moment.</EmptyState>
+            )}
           </Panel>
-        </SignInGate>
+        </RecordsGate>
       </PageShell>
     );
 
@@ -186,7 +189,7 @@ export const RecipeDetailPage = () => {
         </div>
       </div>
 
-      <SignInGate what="recipes">
+      <RecordsGate what="recipes">
         {error && <ErrorText>{error}</ErrorText>}
         {/* Announced, because nothing else on screen changes after a copy. */}
         <p className={css.note} role="status">
@@ -212,7 +215,13 @@ export const RecipeDetailPage = () => {
             </button>
           }
         >
-          <RecipePhoto recipe={recipe} onChanged={reload} />
+          {session.status === 'signed-in' ? (
+            <RecipePhoto recipe={recipe} onChanged={reload} />
+          ) : (
+            session.status === 'signed-out' && (
+              <p className={css.note}>Sign in to add an example photo.</p>
+            )
+          )}
           {recipe.note && <NoteText>{recipe.note}</NoteText>}
           {selected ? (
             <SettingsView system={system} settings={selected.settings} />
@@ -222,7 +231,7 @@ export const RecipeDetailPage = () => {
             </EmptyState>
           )}
         </Panel>
-      </SignInGate>
+      </RecordsGate>
 
       <ConfirmDialog
         open={confirming === 'recipe'}

@@ -1,4 +1,5 @@
 import { Text } from '@seed-design/react';
+import { Link } from 'react-router';
 
 import { Button } from '@/shared/ui/Button';
 
@@ -8,8 +9,8 @@ import * as css from './AccountMenu.css';
 
 /**
  * Sign-in entry point for the title bar.
- * Shows a Google sign-in button when signed out, and the account email with a sign-out button
- * when signed in. Renders nothing while the session is unknown or when there are no accounts.
+ * Shows a Google sign-in button when signed out, and the account email, leading to the Me
+ * screen, with a sign-out button when signed in. Renders nothing while the session is unknown or when there are no accounts.
  */
 export const AccountMenu = () => {
   const { state, error, signInWithGoogle, signOut } = useSession();
@@ -25,9 +26,9 @@ export const AccountMenu = () => {
       )}
       {state.status === 'signed-in' ? (
         <>
-          <Text className={css.email} textStyle="t3Regular">
-            {state.email}
-          </Text>
+          <Link to="/me" className={css.email}>
+            <Text textStyle="t3Regular">{state.email}</Text>
+          </Link>
           <Button variant="inverse" size="small" onClick={() => void signOut()}>
             Sign out
           </Button>

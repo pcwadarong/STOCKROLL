@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { Collection, Row } from '../api/collection';
-import { onAuthChange } from '../api/session';
+import { onRecordsReplaced } from '../api/move-guest-records';
 
 /**
  * Reads one record by id, for a screen that shows or edits it.
@@ -21,7 +21,7 @@ export const useRecord = <T extends Row>(collection: Collection<T>, id: string |
         () => active && setState({ id, failed: true }),
       );
     void read();
-    const stop = onAuthChange(() => void read());
+    const stop = onRecordsReplaced(() => void read());
     return () => {
       active = false;
       stop();

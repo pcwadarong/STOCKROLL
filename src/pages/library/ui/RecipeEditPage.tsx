@@ -18,7 +18,7 @@ import {
   versionSlots,
   versionsOf,
 } from '@/entities/recipe';
-import { SignInGate } from '@/features/auth';
+import { MissingRecord, RecordsGate } from '@/features/auth';
 import { MESSAGES } from '@/shared/config/messages';
 import { missingRequired, normalizeRecord, type RecordValues } from '@/shared/lib/record-field';
 import { useGoBack, useReplaceEdit } from '@/shared/lib/use-go-back';
@@ -317,12 +317,14 @@ export const RecipeEditPage = () => {
         lead={recipe ? SYSTEMS[systemOf(recipe)].label : undefined}
       />
 
-      <SignInGate what="recipes">
+      <RecordsGate what="recipes">
         <Panel title={TITLES[mode](version?.version ?? 0, nextVersion)}>
           {!ready || missing ? (
-            <EmptyState title={ready ? 'Not found' : 'Loading'}>
-              {ready ? 'This recipe no longer exists.' : 'One moment.'}
-            </EmptyState>
+            ready ? (
+              <MissingRecord what="recipe" />
+            ) : (
+              <EmptyState title="Loading">One moment.</EmptyState>
+            )
           ) : blocked ? (
             <EmptyState title="Not available" action={<Button onClick={goBack}>Back</Button>}>
               {blocked}
@@ -343,7 +345,7 @@ export const RecipeEditPage = () => {
             />
           )}
         </Panel>
-      </SignInGate>
+      </RecordsGate>
     </PageShell>
   );
 };

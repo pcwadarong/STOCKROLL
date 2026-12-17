@@ -1,7 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { callApi } from '@/shared/api/client';
-import { markSignedOut, onSessionChange, readSession, sessionState } from '@/shared/api/session';
+import {
+  expectSignIn,
+  markSignedOut,
+  onSessionChange,
+  readSession,
+  sessionState,
+} from '@/shared/api/session';
 
 export type { SessionState } from '@/shared/api/session';
 
@@ -28,6 +34,7 @@ export const useSession = () => {
         // Cancelling on Google's page comes back to the app too, as someone who is signed out.
         body: { provider: 'google', callbackURL: '/', errorCallbackURL: '/' },
       });
+      expectSignIn();
       window.location.assign(url);
     } catch {
       setError('Sign-in failed. Please try again.');

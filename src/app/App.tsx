@@ -2,6 +2,7 @@ import { Snackbar } from '@seed-design/react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 import { AppUpdate } from '@/features/app-update';
+import { GuestRecordsMove } from '@/features/auth';
 import { EditorStoreProvider, useHasOpenPhotos } from '@/features/frame-photo';
 import { EditorPage } from '@/pages/editor';
 import { LandingPage } from '@/pages/landing';
@@ -52,6 +53,7 @@ export const App = () => (
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <Updates />
+        <GuestRecordsMove />
       </EditorStoreProvider>
     </BrowserRouter>
     <Snackbar.Region>

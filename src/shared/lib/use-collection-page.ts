@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Collection, Draft, ListOrder, Row } from '../api/collection';
-import { onAuthChange } from '../api/session';
+import { onRecordsReplaced } from '../api/move-guest-records';
 
 type Filters = Readonly<Record<string, string>>;
 
@@ -89,12 +89,12 @@ export const useCollectionPage = <T extends Row>(
 
   useEffect(() => {
     void read(step);
-    return onAuthChange(() => void read(step));
+    return onRecordsReplaced(() => void read(step));
   }, [read, step]);
 
   useEffect(() => {
     void tally();
-    return onAuthChange(() => void tally());
+    return onRecordsReplaced(() => void tally());
   }, [tally]);
 
   const shown = page.rows;

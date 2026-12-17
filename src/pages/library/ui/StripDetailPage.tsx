@@ -10,7 +10,7 @@ import {
   STRIP_SLOTS,
   stripCollection,
 } from '@/entities/recipe';
-import { SignInGate } from '@/features/auth';
+import { MissingRecord, RecordsGate } from '@/features/auth';
 import { MESSAGES } from '@/shared/config/messages';
 import { useCollection } from '@/shared/lib/use-collection';
 import { ActionMenu } from '@/shared/ui/ActionMenu';
@@ -51,13 +51,15 @@ export const StripDetailPage = () => {
     return (
       <PageShell wide back="/recipes/strips" title="Strip">
         <PageHeader title="Strip" />
-        <SignInGate what="strips">
+        <RecordsGate what="strips">
           <Panel>
-            <EmptyState title={ready ? 'Not found' : 'Loading'}>
-              {ready ? 'This strip no longer exists.' : 'One moment.'}
-            </EmptyState>
+            {ready ? (
+              <MissingRecord what="strip" />
+            ) : (
+              <EmptyState title="Loading">One moment.</EmptyState>
+            )}
           </Panel>
-        </SignInGate>
+        </RecordsGate>
       </PageShell>
     );
 
@@ -95,7 +97,7 @@ export const StripDetailPage = () => {
         />
       </div>
 
-      <SignInGate what="strips">
+      <RecordsGate what="strips">
         {error && <ErrorText>{error}</ErrorText>}
         {strip.note && <NoteText>{strip.note}</NoteText>}
 
@@ -134,7 +136,7 @@ export const StripDetailPage = () => {
             rows={SIMULATION_SLOTS.map(slot => ({ label: slot, value: slots[slot] ?? 'Empty' }))}
           />
         </Panel>
-      </SignInGate>
+      </RecordsGate>
 
       <ConfirmDialog
         open={confirming}

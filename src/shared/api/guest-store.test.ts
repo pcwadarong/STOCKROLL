@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { cameraCollection, filmCollection } from '@/entities/gear';
+import { recipeCollection, recipeVersionCollection, stripCollection } from '@/entities/recipe';
+
+import { TABLES } from '../../../worker/tables';
+
+import { countGuestRecords, guestTables, readGuestRecords } from './guest-store';
+
+const camera = (name: string, values = {}) => ({ name, kind: 'digital', ...values }) as never;
+const recipe = (name: string) => ({ name, system: 'fujifilm', state: 'active' }) as never;
+const version = (recipeId: string, number: number) => ({
+  recipeId,
+  version: number,
+  settings: { grain: 'Weak' },
+  sourceUrl: null,
+});
+
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => kept.set(key, value),
+    removeItem: (key: string) => kept.delete(key),
+  });
+  // Nobody is signed in.
+  vi.stubGlobal('fetch', async () => Response.json(null));
+});
+
+describe('records without an account', () => {
+  it('when the server has a table or a field, this browser must know it too', () => {
+    const here = [...guestTables].map(([name, { defaults }]) => [name, Object.keys(defaults)]);
+    const there = Object.entries(TABLES).map(([name, { fields }]) => [name, Object.keys(fields)]);
+    expect(Object.fromEntries(here)).toEqual(Object.fromEntries(there));
+    for (const [name, { searched }] of guestTables)
+      expect(searched).toEqual(TABLES[name]!.searched);
+  });
+
+  it('when a record is saved, it must be read back with the values the database would fill in', async () => {
+    const saved = await cameraCollection.save(camera('X-T50'));
+    expect(saved).toMatchObject({ status: 'active', isFavorite: false, mount: null });
+    expect(await cameraCollection.get(saved.id)).toEqual(saved);
+
+    const changed = await cameraCollection.save({ ...saved, note: 'Main' });
+    expect(await cameraCollection.list()).toEqual([changed]);
+    expect(changed).toMatchObject({ id: saved.id, note: 'Main' });
+  });
+
+  it('when a record no longer exists, changing it must fail rather than bring it back', async () => {
+    const saved = await cameraCollection.save(camera('X-T50'));
+    await cameraCollection.remove(saved.id);
+    await expect(cameraCollection.save(saved)).rejects.toThrow('not found');
+  });
+
+  it('when a list is ordered, filtered, searched and cut, it must match the server', async () => {
+    for (const [name, values] of [
+      ['Sold', { kind: 'film', status: 'sold' }],
+      ['In use', {}],
+      ['Broken', { kind: 'film', status: 'repair' }],
+      ['X-T50', { isFavorite: true, note: '여행용' }],
+    ] as const)
+      await cameraCollection.save(camera(name, values));
+    const order = [
+      { column: 'listRank' },
+      { column: 'isFavorite', descending: true },
+      { column: 'createdAt' },
+    ];
+    const names = async (query: object) => {
+      const { rows, total } = await cameraCollection.page({ order, from: 0, to: 9, ...query });
+      return [rows.map(row => row.name).join(', '), total];
+    };
+
+    expect(await names({})).toEqual(['X-T50, In use, Broken, Sold', 4]);
+    expect(await names({ from: 1, to: 2 })).toEqual(['In use, Broken', 4]);
+    expect(await names({ filters: { isFavorite: 'true' } })).toEqual(['X-T50', 1]);
+    expect(await names({ search: 'ＸＴ５０ 여행' })).toEqual(['X-T50', 1]);
+    expect(await names({ search: 'xt50 missing' })).toEqual(['', 0]);
+    expect(await cameraCollection.count({ kind: 'film' })).toBe(2);
+  });
+
+  it('when the server would refuse a value, this browser must refuse it too', async () => {
+    const film = { name: 'Gold', format: '135', kind: 'color_negative' };
+    for (const iso of [0, -5, 12.5])
+      await expect(filmCollection.save({ ...film, iso } as never)).rejects.toThrow('not allowed');
+    const { id } = await recipeCollection.save(recipe('Reala'));
+    await recipeVersionCollection.save(version(id, 1));
+    await expect(recipeVersionCollection.save(version(id, 1))).rejects.toThrow('not allowed');
+  });
+
+  it('when a recipe is deleted, its versions must go and other records must stay', async () => {
+    const gone = await recipeCollection.save(recipe('Gone'));
+    const kept = await recipeCollection.save(recipe('Kept'));
+    await recipeVersionCollection.save(version(gone.id, 1));
+    await recipeVersionCollection.save(version(kept.id, 1));
+    await stripCollection.save({ name: 'Trip', slots: { C1: kept.id }, note: null });
+    expect(countGuestRecords()).toBe(3);
+
+    await recipeCollection.remove(gone.id);
+    expect((await recipeVersionCollection.list()).map(row => row.recipeId)).toEqual([kept.id]);
+    expect(await stripCollection.count()).toBe(1);
+  });
+
+  it('when what is stored cannot be read, it must count as no records', () => {
+    for (const broken of ['{', 'null', '[1]', '{"cameras":5}']) {
+      localStorage.setItem('stockroll:guest-records', broken);
+      expect(readGuestRecords().cameras).toBeUndefined();
+    }
+  });
+});
