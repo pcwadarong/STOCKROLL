@@ -13,7 +13,8 @@ const AXES = {
   m: { axis: 'y', sign: -1 },
 } as const;
 
-const STEP = /(?<![a-z])([abgm])\s*[:=]?\s*([+-]?\s*\d{1,2})(?!\d|[.,]\d)/gi;
+// Each run of spaces can match one way only, so a long one does not slow the search down.
+const STEP = /(?<![a-z])([abgm])\s*(?:[:=]\s*)?((?:[+-]\s*)?\d{1,2})(?!\d|[.,]\d)/gi;
 const BETWEEN_STEPS = /^[\s,;:/|·&]*$/;
 
 /**

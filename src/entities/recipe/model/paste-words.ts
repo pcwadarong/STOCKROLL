@@ -36,8 +36,11 @@ export type PasteSpec = {
   bare: (text: string) => readonly BareFind[];
   /** Tells why the form could not hold a value, or nothing when it can. */
   misfit: (key: string, value: string) => string | undefined;
-  /** Lines that only announce another setting: left out of the report once that one is read. */
-  moot?: readonly { line: RegExp; key: string }[];
+  /**
+   * Lines that only announce another setting: left out of the report once that one is read,
+   * unless its value says something else than the line did.
+   */
+  moot?: readonly { line: RegExp; key: string; except: string }[];
 };
 
 // Hangul syllables, written as escapes so Korean stays in `paste-korean.ts` alone.

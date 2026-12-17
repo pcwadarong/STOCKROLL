@@ -169,4 +169,32 @@ describe('parseRecipeText (Ricoh GR)', () => {
       grainEffect: '3',
     });
   });
+
+  it('when a line opens with other words, it must read only the names a colon follows', () => {
+    expect(read('For soft light, Saturation: +1 Hue -2')).toEqual({
+      settings: { saturation: '+1' },
+      flags: [],
+      unread: ['Hue -2'],
+    });
+    expect(read('Saturation: +1 Hue -2').settings).toEqual({ saturation: '+1', hue: '-2' });
+  });
+
+  it('when the compensation is named without a colon, it must be read after another setting', () => {
+    expect(read('Saturation -1 WB Compensation A2 G1')).toEqual({
+      settings: { saturation: '-1', wbCompensation: 'A:2 G:1' },
+      flags: [],
+      unread: [],
+    });
+  });
+
+  it('when grain is said to be on and then off, it must show the line that was not used', () => {
+    expect(read('Grain: On\nGrain: Off')).toMatchObject({
+      settings: { grainEffect: 'Off' },
+      unread: ['Grain: On'],
+    });
+    expect(read('Grain: On\nGrain: 2')).toMatchObject({
+      settings: { grainEffect: '2' },
+      unread: [],
+    });
+  });
 });

@@ -89,11 +89,12 @@ const WHITE_BALANCES = wordsOf(
 export const matchSimulation = (value: string) => SIMULATIONS.get(squash(value));
 
 // "R+3", "r3", "R: +3", "+3 Red", "Red +3". A bare number is not taken for a shift.
-const STEP = '(?<![\\d.,])([+-]?\\s*\\d{1,2})(?!\\d|[.,]\\d)';
+// Each run of spaces can match one way only, so a long one does not slow the search down.
+const STEP = '(?<![\\d.,])((?:[+-]\\s*)?\\d{1,2})(?!\\d|[.,]\\d)';
 const RED_NAMES = ['red', 'r', ...KOREAN_WORDS.red];
 const BLUE_NAMES = ['blue', 'b', ...KOREAN_WORDS.blue];
 const COLOR = `(${[...RED_NAMES, ...BLUE_NAMES].join('|')})`;
-const COLOR_FIRST = new RegExp(`(?<![a-z])${COLOR}\\s*[:=]?\\s*${STEP}`, 'gi');
+const COLOR_FIRST = new RegExp(`(?<![a-z])${COLOR}\\s*(?:[:=]\\s*)?${STEP}`, 'gi');
 const STEP_FIRST = new RegExp(`${STEP}\\s*${COLOR}(?![a-z])`, 'gi');
 
 /**
@@ -123,7 +124,7 @@ const bareShift = (text: string): BareFind[] => {
 
 /** Tells whether text opens with a shift: "r+3 b-5", "+3 Red". */
 const readsAsShift = (text: string) =>
-  new RegExp(`^[\\s,]*(?:${COLOR}\\s*[:=]?\\s*${STEP}|${STEP}\\s*${COLOR}(?![a-z]))`, 'i').test(
+  new RegExp(`^[\\s,]*(?:${COLOR}\\s*(?:[:=]\\s*)?${STEP}|${STEP}\\s*${COLOR}(?![a-z]))`, 'i').test(
     text,
   );
 

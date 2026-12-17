@@ -153,6 +153,7 @@ const READERS: readonly Reader[] = [
       'wb fine tuning',
       ...KOREAN_RICOH_LABELS.wbCompensation,
     ],
+    opens: text => /^\s*[abgm]\s*(?:[:=]\s*)?(?:[+-]\s*)?\d/i.test(text),
     read: (value, put, refuse) => {
       const rest = tidy(takeSteps(value, put, refuse));
       if (rest !== tidy(value)) return rest;
@@ -261,5 +262,5 @@ export const RICOH_PASTE: PasteSpec = {
     return undefined;
   },
   // GR IV recipes say "Grain: On" and give the steps on the next line.
-  moot: [{ line: /^grain(?: effect)?\s*:?\s*on$/i, key: 'grainEffect' }],
+  moot: [{ line: /^grain(?: effect)?\s*:?\s*on$/i, key: 'grainEffect', except: 'Off' }],
 };

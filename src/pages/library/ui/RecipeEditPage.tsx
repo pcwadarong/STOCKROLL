@@ -148,6 +148,13 @@ const RecipeEditForm = ({
     );
   };
 
+  // Picking a system by hand empties the settings, so a paste result shown for them is stale even
+  // when the first system is picked again. The paste box switches with `change` and reads anew.
+  const changeDetail = (key: string, value: string) => {
+    if (key === 'system' && value !== system) setWipes(count => count + 1);
+    change(key, value);
+  };
+
   const copyFrom = (value: string) => {
     setSource(value);
     const chosen = sources.find(item => item.value === value);
@@ -208,7 +215,7 @@ const RecipeEditForm = ({
         <RecordForm
           fields={mode === 'new' ? RECIPE_FIELDS : DETAIL_FIELDS}
           values={values}
-          onChange={change}
+          onChange={changeDetail}
         />
       )}
 

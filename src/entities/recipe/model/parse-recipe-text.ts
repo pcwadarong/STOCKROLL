@@ -336,7 +336,8 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     let valueFrom = 0;
     // A label counts when it opens the line or is followed by a colon. A label word in the
     // middle of a sentence ("the color is muted") names no setting.
-    const labels = matches.filter((match, index) => {
+    const labels: { match: RegExpExecArray; named: boolean }[] = [];
+    matches.forEach((match, index) => {
       const start = valueStart(line, match);
       const after = line.slice(start);
       const reader = byLabel.get(squash(match[0]));
@@ -347,24 +348,29 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
         ends.some(end => Boolean(reader?.opens?.(line.slice(start, end))));
       // "Dynamic range: DR400" — what follows a name directly is its value, not another name.
       const apart = tidy(line.slice(valueFrom, match.index)) !== '';
-      const counts =
-        /^\s*[:=]/.test(after) ||
-        (match.index === 0 ? !reader?.free || valued : Boolean(spec) && listing && apart && valued);
-      if (counts) {
-        listing = true;
-        valueFrom = start;
-      }
-      return counts;
+      const opening = match.index === 0 && (!reader?.free || valued);
+      const follows = match.index > 0 && Boolean(spec) && apart && valued;
+      const named = /^\s*[:=]/.test(after) || opening || (listing && follows);
+      // In a line that opened with other words, a name without a colon is not read, but the
+      // value before it still ends there: "For soft light, Color: +1 Clarity -2".
+      if (!named && !(labels.length > 0 && follows)) return;
+      if (match.index === 0) listing = true;
+      valueFrom = start;
+      labels.push({ match, named });
     });
     if (labels.length > 0) readBare(head, true);
 
     const strays: string[] = [];
     // In a list of settings, a name whose value was not understood is reported, not skipped.
-    const skipped = tidy(line.slice(matches[0]?.index ?? 0, labels[0]?.index ?? 0));
+    const skipped = tidy(line.slice(matches[0]?.index ?? 0, labels[0]?.match.index ?? 0));
     if (headFinds.length > 0 && skipped) strays.push(skipped);
-    labels.forEach((match, index) => {
+    labels.forEach(({ match, named }, index) => {
       const start = valueStart(line, match);
-      const end = labels[index + 1]?.index ?? line.length;
+      const end = labels[index + 1]?.match.index ?? line.length;
+      if (!named) {
+        strays.push(tidy(line.slice(match.index, end)));
+        return;
+      }
       const [value, stray] = splitStray(line.slice(start, end), parts);
       const label = squash(match[0]);
       const misspelled = fixed.get(label);
@@ -397,7 +403,10 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     (a, b) => order.indexOf(a.key) - order.indexOf(b.key),
   );
   const said = (line: string) =>
-    spec?.moot?.some(moot => moot.line.test(line) && settings[moot.key] !== undefined);
+    spec?.moot?.some(({ line: pattern, key, except }) => {
+      const value = settings[key];
+      return pattern.test(line) && value !== undefined && value !== except;
+    });
   return { settings, flags, unread: unread.filter(line => !said(line)) };
 };
 

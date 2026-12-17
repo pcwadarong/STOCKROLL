@@ -64,6 +64,8 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
     parsed: ParsedRecipeText;
     system: RecipeSystem;
     wipes: number;
+    /** The text it was read from. */
+    text: string;
     /** Another system the text seems to be written for. */
     better: RecipeSystem | undefined;
   } | null>(null);
@@ -71,11 +73,12 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
   // switching system or copying from another recipe empties them.
   const current = shown?.system === system && shown.wipes === wipes ? shown : null;
   const result = current?.parsed ?? null;
-  const better = current?.better;
+  // The suggestion is about the text it was made from, not about what was typed since.
+  const better = current?.text === text ? current.better : undefined;
 
   const fill = (into: RecipeSystem) => {
     const parsed = parseRecipeText(into, text);
-    setShown({ parsed, system: into, wipes, better: betterSystem(into, text) });
+    setShown({ parsed, system: into, wipes, text, better: betterSystem(into, text) });
     onFill(parsed);
   };
 
