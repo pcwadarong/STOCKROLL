@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:api": "mkdir -p dist && wrangler d1 migrations apply stockroll --local && wrangler dev",
+    "dev:api": "mkdir -p dist && wrangler d1 migrations apply stockroll --local && wrangler dev --local-upstream localhost:5173 --upstream-protocol http",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "deploy": "wrangler d1 migrations apply stockroll --remote && wrangler deploy",

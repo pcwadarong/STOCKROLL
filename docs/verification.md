@@ -17,7 +17,7 @@
 Google 로그인은 자동화 브라우저에서 통과할 수 없다. 대신 **로컬 D1에 시험용 계정과 세션을 넣고** 그 쿠키로 연다. 가짜 응답이 아니라 실제 Worker·D1·R2 엔진이라 저장·삭제·사진까지 본다. 실제 데이터와 떨어뜨리려고 `--persist-to`로 따로 둔다.
 
 ```bash
-D=/tmp/stockroll-e2e; mkdir -p $D; pnpm build
+D=$(mktemp -d); pnpm build
 pnpm exec wrangler d1 migrations apply stockroll --local --persist-to $D
 
 node --input-type=module -e "
@@ -30,7 +30,8 @@ const sig = createHmac('sha256', 'local-e2e-secret-not-used-anywhere-else').upda
 console.log('better-auth.session_token=' + encodeURIComponent('tok.' + sig));"
 pnpm exec wrangler d1 execute stockroll --local --persist-to $D --file $D/seed.sql
 
-pnpm exec wrangler dev --persist-to $D --var BETTER_AUTH_SECRET:local-e2e-secret-not-used-anywhere-else \
+pnpm exec wrangler dev --local-upstream localhost:8787 --upstream-protocol http --persist-to $D \
+  --var BETTER_AUTH_SECRET:local-e2e-secret-not-used-anywhere-else \
   GOOGLE_CLIENT_ID:fake GOOGLE_CLIENT_SECRET:fake
 ```
 
