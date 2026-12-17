@@ -22,14 +22,33 @@ const readPhoto = async (request: Request) => {
   return bytes;
 };
 
+type Bindings = { db: D1Database; photos: R2Bucket };
+
+/** Points the recipe at a photo, or at none. False when this account has no such recipe. */
+const setPath = async (
+  db: D1Database,
+  userId: string,
+  recipeId: string,
+  photoPath: string | null,
+) => {
+  const { meta } = await db
+    .prepare('update recipes set photo_path = ?, updated_at = ? where user_id = ? and id = ?')
+    .bind(photoPath, new Date().toISOString(), userId, recipeId)
+    .run();
+  return meta.changes > 0;
+};
+
 /**
- * Deletes the stored file of a recipe's example photo, if there is one.
- * @param photos bucket
+ * Removes a recipe's example photo, if there is one. The row goes first: if the second step fails,
+ * the recipe shows no photo rather than a broken one, and removing it can be tried again.
+ * @param bindings database and bucket
  * @param userId account that owns the recipe
  * @param recipeId recipe the photo belongs to
  */
-export const deletePhotoFile = (photos: R2Bucket, userId: string, recipeId: string) =>
-  photos.delete(keyOf(userId, recipeId));
+export const removePhoto = async ({ db, photos }: Bindings, userId: string, recipeId: string) => {
+  await setPath(db, userId, recipeId, null);
+  await photos.delete(keyOf(userId, recipeId));
+};
 
 /**
  * Serves `/api/recipe-photos/{recipeId}`: PUT attaches or replaces, DELETE removes, and GET (with
@@ -44,17 +63,10 @@ export const deletePhotoFile = (photos: R2Bucket, userId: string, recipeId: stri
 export const handleRecipePhotos = async (
   request: Request,
   [recipeId = '']: readonly string[],
-  { db, photos }: { db: D1Database; photos: R2Bucket },
+  { db, photos }: Bindings,
   userId: string,
 ): Promise<Response> => {
   const key = keyOf(userId, recipeId);
-  const setPath = async (photoPath: string | null) => {
-    const { meta } = await db
-      .prepare('update recipes set photo_path = ?, updated_at = ? where user_id = ? and id = ?')
-      .bind(photoPath, new Date().toISOString(), userId, recipeId)
-      .run();
-    return meta.changes > 0;
-  };
 
   switch (request.method) {
     case 'GET': {
@@ -84,7 +96,7 @@ export const handleRecipePhotos = async (
       });
       // The version changes the image's address, so a replaced photo is not shown from memory.
       const photoPath = `${recipeId}/${crypto.randomUUID()}`;
-      if (!(await setPath(photoPath))) {
+      if (!(await setPath(db, userId, recipeId, photoPath))) {
         await photos.delete(key);
         throw new HttpError(404, 'The recipe was deleted');
       }
@@ -92,9 +104,7 @@ export const handleRecipePhotos = async (
     }
 
     case 'DELETE':
-      // Row first: if the second step fails, the recipe shows no photo rather than a broken one.
-      await setPath(null);
-      await photos.delete(key);
+      await removePhoto({ db, photos }, userId, recipeId);
       return json({ photoPath: null });
 
     default:

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery } from 'wrangler';
 
 import type { Env } from './env';
@@ -152,6 +152,14 @@ describe('sign-in', () => {
     expect(new URL(url).searchParams.get('prompt')).toBe('select_account');
   });
 
+  it('when using records extends the session, the browser must get the new cookie', async () => {
+    const eve = await signIn('eve');
+    const first = await send(eve, 'GET', 'records/cameras');
+    expect(first.headers.getSetCookie().join()).toContain('better-auth.session_token=');
+    // Extended just now, so there is nothing new to hand out.
+    expect((await send(eve, 'GET', 'records/cameras')).headers.getSetCookie()).toEqual([]);
+  });
+
   it('when a write comes from another site, it must be refused', async () => {
     const response = await send(ann, 'POST', 'records/cameras', SAMPLES.cameras!(''), {
       'Sec-Fetch-Site': 'cross-site',
@@ -240,6 +248,18 @@ describe('records', () => {
       expect(response.status).toBe(400);
       expect(JSON.stringify(await response.json())).not.toMatch(/constraint|SQLITE|cameras/i);
     }
+  });
+
+  it('when a refused request holds personal data, it must not reach the log', async () => {
+    const lines: unknown[] = [];
+    for (const level of ['info', 'warn', 'error'] as const)
+      vi.spyOn(console, level).mockImplementation(line => lines.push(line));
+    const draft = { name: 'X', kind: 'digital', 'ann@example.com': 'x' };
+    await send(ann, 'POST', 'records/cameras', draft);
+    await send(ann, 'GET', 'records/cameras/ann@example.com');
+    vi.restoreAllMocks();
+    expect(lines).toHaveLength(2);
+    expect(JSON.stringify(lines)).not.toContain('example.com');
   });
 
   it('when a name in a query is not a column, it must be refused', async () => {
@@ -361,6 +381,28 @@ describe('recipe photos', () => {
     const text = new TextEncoder().encode('<script>');
     expect((await send(ann, 'PUT', `recipe-photos/${id}`, text, AS_JPEG)).status).toBe(415);
     expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).toBeNull();
+  });
+
+  it('when the address of a delete is not a recipe, the photo must stay', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Kept')));
+    await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    expect((await send(ann, 'DELETE', `records/recipes/${id}/extra`)).status).toBe(404);
+    expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).not.toBeNull();
+  });
+
+  it('when deleting a recipe fails halfway, what is left must not point at a missing photo', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Half deleted')));
+    await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const block = `create trigger block_delete before delete on recipes begin select raise(abort, 'no'); end`;
+    await env.DB!.prepare(block).run();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await send(ann, 'DELETE', `records/recipes/${id}`)).status).toBe(500);
+    } finally {
+      vi.restoreAllMocks();
+      await env.DB!.prepare('drop trigger block_delete').run();
+    }
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBeNull();
   });
 
   it('when a photo is shown again, it must be checked with the server and not sent twice', async () => {

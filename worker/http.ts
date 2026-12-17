@@ -1,4 +1,7 @@
-/** An answer other than success. The message is sent to the app. */
+/**
+ * An answer other than success. The message is sent to the app and written to the log, so it must
+ * be fixed text: never put anything from the request in it.
+ */
 export class HttpError extends Error {
   constructor(
     readonly status: number,

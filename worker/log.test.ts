@@ -11,7 +11,7 @@ describe('request log', () => {
 
   beforeEach(() => {
     lines.length = 0;
-    for (const level of ['log', 'warn', 'error'] as const)
+    for (const level of ['info', 'warn', 'error'] as const)
       vi.spyOn(console, level).mockImplementation(line => lines.push([level, line]));
   });
   afterEach(() => vi.restoreAllMocks());
@@ -20,7 +20,7 @@ describe('request log', () => {
     logRequest(request(`/api/records/cameras/${ID}`), new Response(null), Date.now());
     expect(lines).toEqual([
       [
-        'log',
+        'info',
         { method: 'GET', route: '/api/records/cameras/:id', status: 200, ms: expect.any(Number) },
       ],
     ]);

@@ -7,7 +7,12 @@ interface RequestLog {
   error?: string;
 }
 
-const UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi;
+/** Keeps the names of the app's own routes. Ids and anything made up by the caller are left out. */
+const routeOf = (pathname: string) =>
+  pathname
+    .split('/')
+    .map(part => (/^[a-z_-]{0,40}$/.test(part) ? part : ':id'))
+    .join('/');
 
 /** Sign-in failures are redirects, so the reason is only in the address the user is sent to. */
 const readRedirectError = (response: Response) => {
@@ -24,7 +29,7 @@ const readRedirectError = (response: Response) => {
  * @param request the request
  * @param response the answer
  * @param startedAt `Date.now()` when the request arrived
- * @param reason why it failed, when known. Never a message that contains user input
+ * @param reason why it failed, when known. Fixed text, never anything from the request
  */
 export const logRequest = (
   request: Request,
@@ -35,12 +40,12 @@ export const logRequest = (
   const error = reason ?? readRedirectError(response);
   const entry: RequestLog = {
     method: request.method,
-    route: new URL(request.url).pathname.replace(UUID, ':id'),
+    route: routeOf(new URL(request.url).pathname),
     status: response.status,
     ms: Date.now() - startedAt,
     ...(error && { error }),
   };
   if (response.status >= 500) console.error(entry);
   else if (response.status >= 400 || error) console.warn(entry);
-  else console.log(entry);
+  else console.info(entry);
 };

@@ -48,7 +48,7 @@ const fromDb = (table: Table, row: Values): Values => {
 };
 
 const knownColumn = (table: Table, field: string) => {
-  if (field !== 'id' && !kindOf(table, field)) throw new HttpError(400, `Unknown field ${field}`);
+  if (field !== 'id' && !kindOf(table, field)) throw new HttpError(400, 'Unknown field');
   return columnOf(field);
 };
 
