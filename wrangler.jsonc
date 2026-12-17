@@ -13,10 +13,17 @@
   // Better Auth needs AsyncLocalStorage.
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
-    { "binding": "DB", "database_name": "stockroll", "migrations_dir": "worker/migrations" },
+    {
+      "binding": "DB",
+      "database_name": "stockroll",
+      "database_id": "66b87e0a-61a8-4988-b3d6-0b3043cef033",
+      "migrations_dir": "worker/migrations",
+    },
   ],
   // Private: no public address. worker/recipe-photos.ts is the only way to a photo.
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "stockroll-recipe-photos" }],
+  // The public address. Google sign-in needs its callback registered for this exact host.
+  "routes": [{ "pattern": "stockroll.app", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
   // Required for Worker Previews (one per pull request). Previews do not get the bindings above, so
