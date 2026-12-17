@@ -3,7 +3,7 @@ import type { Env } from './env';
 import { HttpError, json } from './http';
 import { handleImport } from './import';
 import { logRequest } from './log';
-import { handleRecipePhotos, removePhoto } from './recipe-photos';
+import { handleRecipePhotos, removePhoto, sweepPhotos } from './recipe-photos';
 import { handleRecords } from './records';
 
 /** Answers a request about the records or photos of a signed-in account. */
@@ -21,7 +21,9 @@ const serve = async (
       request.method === 'DELETE' && table === 'recipes' && id && rest.length === 0;
     if (deletesRecipe && env.PHOTOS)
       await removePhoto({ db: env.DB, photos: env.PHOTOS }, userId, id);
-    return json(await handleRecords(request, path, env.DB, userId));
+    const answer = await handleRecords(request, path, env.DB, userId);
+    if (deletesRecipe && env.PHOTOS) await sweepPhotos(env.PHOTOS, userId, id);
+    return json(answer);
   }
   if (area === 'import' && path.length === 0)
     return json(await handleImport(request, env.DB, userId));
@@ -32,7 +34,8 @@ const serve = async (
   throw new HttpError(404, 'Not found');
 };
 
-const route = async (request: Request, env: Env): Promise<Response> => {
+/** Answers one request. `cookies` collects what has to reach the browser however it ends. */
+const route = async (request: Request, env: Env, cookies: string[]): Promise<Response> => {
   // Framing works without accounts, so a deployment without them is a normal state to report.
   if (!hasAuth(env)) throw new HttpError(503, 'Accounts are not set up on this deployment');
 
@@ -51,13 +54,18 @@ const route = async (request: Request, env: Env): Promise<Response> => {
     headers: request.headers,
     returnHeaders: true,
   });
-  if (!session) throw new HttpError(401, 'Sign in to use your records');
-
-  const response = await serve(request, env, path, session.user.id);
   // Reading the session may extend it. Without the new cookie the browser would still drop it on
   // the old date and sign out someone who never stopped using the app.
-  for (const cookie of headers.getSetCookie()) response.headers.append('Set-Cookie', cookie);
-  return response;
+  cookies.push(...headers.getSetCookie());
+  if (!session) throw new HttpError(401, 'Sign in to use your records');
+
+  // Another tab may have switched accounts since this screen was opened. The header can only refuse
+  // a request: whose records are reached is always decided by the session.
+  const expected = request.headers.get('X-Account-Id');
+  if (expected && expected !== session.user.id)
+    throw new HttpError(412, 'The signed-in account has changed');
+
+  return serve(request, env, path, session.user.id);
 };
 
 /**
@@ -68,17 +76,19 @@ const route = async (request: Request, env: Env): Promise<Response> => {
  */
 export const handleApi = async (request: Request, env: Env): Promise<Response> => {
   const startedAt = Date.now();
+  const cookies: string[] = [];
+  let response: Response;
+  let reason: string | undefined;
   try {
-    const response = await route(request, env);
-    logRequest(request, response, startedAt);
-    return response;
+    response = await route(request, env, cookies);
   } catch (error) {
     const expected = error instanceof HttpError;
     // The line below only says that it failed. The stack is what tells where.
     if (!expected) console.error(error);
-    const message = expected ? error.message : 'Something went wrong';
-    const response = json({ error: message }, expected ? error.status : 500);
-    logRequest(request, response, startedAt, message);
-    return response;
+    reason = expected ? error.message : 'Something went wrong';
+    response = json({ error: reason }, expected ? error.status : 500);
   }
+  for (const cookie of cookies) response.headers.append('Set-Cookie', cookie);
+  logRequest(request, response, startedAt, reason);
+  return response;
 };

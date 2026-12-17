@@ -1,6 +1,5 @@
-import { callServer } from './collection';
 import { countGuestRecords, dropGuestRecords, readGuestRecords } from './guest-store';
-import { onAuthChange } from './session';
+import { callAsAccount, onAuthChange } from './session';
 
 /** `occupied`: the account already has records of its own, so the user has to be asked first. */
 export type MoveResult = { status: 'moved'; count: number } | { status: 'occupied' };
@@ -11,7 +10,7 @@ let moving: Promise<MoveResult> | undefined;
 const move = async (addToExisting: boolean): Promise<MoveResult> => {
   const records = readGuestRecords();
   const count = countGuestRecords();
-  const { imported } = await callServer<{ imported: boolean }>('import', {
+  const { imported } = await callAsAccount<{ imported: boolean }>('import', {
     method: 'POST',
     body: { records, addToExisting },
   });

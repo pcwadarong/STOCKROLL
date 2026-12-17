@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { computeLayout, drawFrame } from '@/entities/frame';
 import { cameraCollection, filmCollection, lensCollection } from '@/entities/gear';
@@ -282,17 +282,20 @@ export const useFrameEditor = () => {
     });
   };
 
+  const { resumePreview } = store;
   /** Calls off making ahead, lets the made photos go and gives the preview back its bitmap. */
-  const releasePrepared = () => {
+  const releasePrepared = useCallback(() => {
     preparing.current++;
     prepared.current.clear();
-    setPreparedCount(null);
     prepareChain.current = prepareChain.current.then(() => {
       if (!holdingPreview.current) return;
       holdingPreview.current = false;
-      store.resumePreview();
+      resumePreview();
     });
-  };
+  }, [resumePreview]);
+  // The store outlives this editor. Left held by a screen that closed with its save dialog open,
+  // the preview would stay empty in the next one.
+  useEffect(() => releasePrepared, [releasePrepared]);
 
   /**
    * Exports the chosen queued photos as JPEG, one after another, with the shared output settings
@@ -326,6 +329,8 @@ export const useFrameEditor = () => {
       await prepareChain.current;
     }
 
+    // From here the run itself holds the preview and gives it back when it ends.
+    holdingPreview.current = false;
     await store.startSaving(photos.length);
     const failed: string[] = [];
     const made: File[] = [];
@@ -349,7 +354,6 @@ export const useFrameEditor = () => {
     let finished = false;
     const finish = () => {
       finished = true;
-      holdingPreview.current = false;
       store.finishSaving();
     };
 
@@ -447,6 +451,7 @@ export const useFrameEditor = () => {
     /** Lets go of photos made for the share sheet without sharing them, and of those made ahead. */
     dropReady: () => {
       setWaiting(null);
+      setPreparedCount(null);
       releasePrepared();
     },
     prepare,

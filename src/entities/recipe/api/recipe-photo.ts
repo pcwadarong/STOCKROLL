@@ -1,4 +1,4 @@
-import { callApi } from '@/shared/api/client';
+import { callAsAccount } from '@/shared/api/session';
 import { resizeImage } from '@/shared/lib/resize-image';
 
 import type { Recipe } from '../model/recipe';
@@ -31,7 +31,7 @@ const prepare = async (file: Blob) => {
  */
 export const uploadRecipePhoto = async (recipeId: string, file: Blob) => {
   const body = await prepare(file);
-  const { photoPath } = await callApi<{ photoPath: string }>(endpoint(recipeId), {
+  const { photoPath } = await callAsAccount<{ photoPath: string }>(endpoint(recipeId), {
     method: 'PUT',
     body,
   });
@@ -45,7 +45,7 @@ export const uploadRecipePhoto = async (recipeId: string, file: Blob) => {
  * @throws when signed out or the request fails. It can be repeated with the same recipe
  */
 export const removeRecipePhoto = async (recipe: Pick<Recipe, 'id' | 'photoPath'>) => {
-  if (recipe.photoPath) await callApi(endpoint(recipe.id), { method: 'DELETE' });
+  if (recipe.photoPath) await callAsAccount(endpoint(recipe.id), { method: 'DELETE' });
 };
 
 /**

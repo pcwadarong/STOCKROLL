@@ -1,6 +1,6 @@
-import { ApiError, callApi } from './client';
+import { ApiError } from './client';
 import { createGuestCollection, type GuestRules } from './guest-store';
-import { markSignedOut, readSession } from './session';
+import { callAsAccount, readSession } from './session';
 
 export type Row = { id: string };
 export type Draft<T extends Row> = Omit<T, 'id'> & { id?: string };
@@ -51,40 +51,26 @@ const isSignedIn = async () => {
   return status === 'signed-in';
 };
 
-/**
- * Calls the server, noticing when the session has ended since it was read.
- * @param path path under `/api/`
- * @param init method and body, as for `callApi`
- * @returns the JSON answer
- */
-export const callServer: typeof callApi = async (path, init) => {
-  try {
-    return await callApi(path, init);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401) markSignedOut();
-    throw error;
-  }
-};
-
 /** The records of one table in the user's account. The server limits them to their owner. */
 const createServerCollection = <T extends Row>(table: string): Collection<T> => {
   const base = `records/${table}`;
   const one = (id: string) => `${base}/${encodeURIComponent(id)}`;
 
   return {
-    list: () => callServer<T[]>(base),
+    list: () => callAsAccount<T[]>(base),
 
     page: query =>
-      callServer<{ rows: T[]; total: number }>(`${base}/page`, { method: 'POST', body: query }),
+      callAsAccount<{ rows: T[]; total: number }>(`${base}/page`, { method: 'POST', body: query }),
 
     count: async filters => {
       const body = { filters };
-      return (await callServer<{ total: number }>(`${base}/count`, { method: 'POST', body })).total;
+      return (await callAsAccount<{ total: number }>(`${base}/count`, { method: 'POST', body }))
+        .total;
     },
 
     get: async id => {
       try {
-        return await callServer<T>(one(id));
+        return await callAsAccount<T>(one(id));
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
@@ -92,15 +78,15 @@ const createServerCollection = <T extends Row>(table: string): Collection<T> => 
     },
 
     where: (field, values) =>
-      callServer<T[]>(`${base}/where`, { method: 'POST', body: { field, values } }),
+      callAsAccount<T[]>(`${base}/where`, { method: 'POST', body: { field, values } }),
 
     save: ({ id, ...values }) =>
       id
-        ? callServer<T>(one(id), { method: 'PATCH', body: values })
-        : callServer<T>(base, { method: 'POST', body: values }),
+        ? callAsAccount<T>(one(id), { method: 'PATCH', body: values })
+        : callAsAccount<T>(base, { method: 'POST', body: values }),
 
     remove: async id => {
-      await callServer(one(id), { method: 'DELETE' });
+      await callAsAccount(one(id), { method: 'DELETE' });
     },
   };
 };

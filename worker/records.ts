@@ -178,10 +178,12 @@ const writable = (table: Table, draft: Values) =>
     }),
   );
 
+const searchColumns = (table: Table) => (table.searched ?? []).map(columnOf);
+
 /** The column a row is searched by, for the tables that have one. `row` is named by column. */
 export const withSearchText = (table: Table, row: Values): Values =>
   table.searched
-    ? { search_text: searchText(table.searched.map(field => row[columnOf(field)])) }
+    ? { search_text: searchText(searchColumns(table).map(column => row[column])) }
     : {};
 
 /** Turns a refused write into an answer. The database's own message names columns, so it stays here. */
@@ -221,26 +223,35 @@ const insert = async (scope: Scope, draft: Values) => {
   return fromDb(scope.table, saved!);
 };
 
+/** Each failed try means another save got through, so running out takes a real pile-up. */
+const MAX_TRIES = 5;
+
 const update = async (scope: Scope, id: string, draft: Values) => {
   const values = writable(scope.table, draft);
-  const current = await findRow(scope, id);
-  const row: Values = {
-    ...values,
-    ...withSearchText(scope.table, { ...current, ...values }),
-    updated_at: new Date().toISOString(),
-  };
-  const saved = await writing(() =>
-    scope.db
-      .prepare(
-        `update ${scope.name} set ${Object.keys(row)
-          .map(column => `${column} = ?`)
-          .join(', ')} where user_id = ? and id = ? returning *`,
-      )
-      .bind(...Object.values(row), scope.userId, id)
-      .first<Values>(),
-  );
-  if (!saved) throw new HttpError(404, 'Record not found');
-  return fromDb(scope.table, saved);
+  const searched = searchColumns(scope.table);
+
+  for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+    const current = await findRow(scope, id);
+    const row: Values = {
+      ...values,
+      ...withSearchText(scope.table, { ...current, ...values }),
+      updated_at: new Date().toISOString(),
+    };
+    const assignments = Object.keys(row).map(column => `${column} = ?`);
+    // The search text also covers columns this save does not touch. If one of them changed since
+    // it was read, the text would describe the old value, so nothing is written and it is redone.
+    const unchanged = searched.map(column => ` and ${column} is ?`);
+    const saved = await writing(() =>
+      scope.db
+        .prepare(
+          `update ${scope.name} set ${assignments.join(', ')} where user_id = ? and id = ?${unchanged.join('')} returning *`,
+        )
+        .bind(...Object.values(row), scope.userId, id, ...searched.map(column => current[column]))
+        .first<Values>(),
+    );
+    if (saved) return fromDb(scope.table, saved);
+  }
+  throw new HttpError(409, 'This record is being changed elsewhere. Try again');
 };
 
 const remove = async (scope: Scope, id: string) => {

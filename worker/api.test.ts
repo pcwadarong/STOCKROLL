@@ -48,6 +48,7 @@ const send = (
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  bindings = env,
 ) =>
   worker.fetch(
     new Request(`${ORIGIN}/api/${path}`, {
@@ -57,7 +58,7 @@ const send = (
         body: body instanceof Uint8Array ? (body as BodyInit) : JSON.stringify(body),
       }),
     }),
-    env,
+    bindings,
   );
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- answers are checked by the tests
@@ -67,7 +68,44 @@ const read = async (response: Response | Promise<Response>): Promise<any> => {
   return answer.json();
 };
 
+const filesOf = async (userId: string, recipeId: string) => {
+  const { objects } = await env.PHOTOS!.list({ prefix: `${userId}/${recipeId}` });
+  return objects.map(({ key }) => key);
+};
+
 const recipe = (name: string) => ({ name, system: 'fujifilm', state: 'active' });
+
+/**
+ * The same bindings, except that `meanwhile` runs once, right before the first statement that
+ * matches: what another tab does between this request's read and its write.
+ */
+const interrupted = (statement: RegExp, meanwhile: () => Promise<unknown>): Env => {
+  let done = false;
+  const DB = new Proxy(env.DB!, {
+    get: (db, key) => {
+      if (key !== 'prepare') return Reflect.get(db, key, db);
+      return (sql: string) => {
+        const prepared = db.prepare(sql);
+        if (!statement.test(sql)) return prepared;
+        const wait = async () => {
+          if (done) return;
+          done = true;
+          await meanwhile();
+        };
+        return {
+          bind: (...values: unknown[]) => {
+            const bound = prepared.bind(...values);
+            return {
+              first: () => wait().then(() => bound.first()),
+              run: () => wait().then(() => bound.run()),
+            };
+          },
+        };
+      };
+    },
+  });
+  return { ...env, DB };
+};
 
 /** One valid record per table. A version needs a recipe of the same account. */
 const SAMPLES: Record<string, (recipeId: string) => Record<string, unknown>> = {
@@ -159,6 +197,25 @@ describe('sign-in', () => {
     expect(first.headers.getSetCookie().join()).toContain('better-auth.session_token=');
     // Extended just now, so there is nothing new to hand out.
     expect((await send(eve, 'GET', 'records/cameras')).headers.getSetCookie()).toEqual([]);
+  });
+
+  it('when a request that extends the session fails, the browser must still get the new cookie', async () => {
+    const zoe = await signIn('zoe');
+    const response = await send(zoe, 'GET', 'records/cameras/missing');
+    expect(response.status).toBe(404);
+    expect(response.headers.getSetCookie().join()).toContain('better-auth.session_token=');
+  });
+
+  it('when the screen was opened by another account, nothing must be saved or read', async () => {
+    const asAnn = { 'X-Account-Id': 'ann' };
+    const draft = { name: 'Typed as ann', kind: 'digital' };
+    expect((await send(ben, 'POST', 'records/cameras', draft, asAnn)).status).toBe(412);
+    expect((await send(ben, 'GET', 'records/cameras', undefined, asAnn)).status).toBe(412);
+    const moved = { records: { cameras: [{ ...draft, id: 'x' }] }, addToExisting: true };
+    expect((await send(ben, 'POST', 'import', moved, asAnn)).status).toBe(412);
+    const saved = await read(send(ben, 'GET', 'records/cameras'));
+    expect(saved.map((row: { name: string }) => row.name)).not.toContain('Typed as ann');
+    expect((await send(ann, 'GET', 'records/cameras', undefined, asAnn)).status).toBe(200);
   });
 
   it('when a write comes from another site, it must be refused', async () => {
@@ -290,7 +347,7 @@ describe('records', () => {
     await read(send(ann, 'DELETE', `records/recipes/${id}`));
     const left = { field: 'recipeId', values: [id] };
     expect(await read(send(ann, 'POST', 'records/recipe_versions/where', left))).toEqual([]);
-    expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).toBeNull();
+    expect(await filesOf('ann', id)).toEqual([]);
   });
 });
 
@@ -354,6 +411,25 @@ describe('lists', () => {
     expect((await names({ search: 'sold grandfather' })).names).toEqual(['Sold']);
   });
 
+  it('when two tabs edit different fields at once, the search must find both edits', async () => {
+    const { id } = await read(send(cat, 'POST', 'records/films', SAMPLES.films!('')));
+    const path = `records/films/${id}`;
+    const meanwhile = () => read(send(cat, 'PATCH', path, { name: 'Portra' }));
+    const racing = interrupted(/^update films/, meanwhile);
+    await read(send(cat, 'PATCH', path, { note: 'Beach' }, {}, racing));
+
+    const query = { order: [{ column: 'createdAt' }], from: 0, to: 9, search: 'portra beach' };
+    expect((await read(send(cat, 'POST', 'records/films/page', query))).total).toBe(1);
+    expect(await read(send(cat, 'GET', path))).toMatchObject({ name: 'Portra', note: 'Beach' });
+  });
+
+  it('when a record is deleted while it is being saved, the save must say it is gone', async () => {
+    const { id } = await read(send(cat, 'POST', 'records/films', SAMPLES.films!('')));
+    const path = `records/films/${id}`;
+    const racing = interrupted(/^update films/, () => read(send(cat, 'DELETE', path)));
+    expect((await send(cat, 'PATCH', path, { note: 'Late' }, {}, racing)).status).toBe(404);
+  });
+
   it('when more than 100 values are looked up, it must still answer', async () => {
     const [{ id }] = await read(send(cat, 'GET', 'records/cameras'));
     const values = [...Array.from({ length: 150 }, (_, index) => `none-${index}`), id];
@@ -381,14 +457,14 @@ describe('recipe photos', () => {
     expect((await send(ann, 'PUT', `recipe-photos/${id}`, large, AS_JPEG)).status).toBe(413);
     const text = new TextEncoder().encode('<script>');
     expect((await send(ann, 'PUT', `recipe-photos/${id}`, text, AS_JPEG)).status).toBe(415);
-    expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).toBeNull();
+    expect(await filesOf('ann', id)).toEqual([]);
   });
 
   it('when the address of a delete is not a recipe, the photo must stay', async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Kept')));
     await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
     expect((await send(ann, 'DELETE', `records/recipes/${id}/extra`)).status).toBe(404);
-    expect(await env.PHOTOS!.head(`ann/${id}.jpg`)).not.toBeNull();
+    expect(await filesOf('ann', id)).toHaveLength(1);
   });
 
   it('when deleting a recipe fails halfway, what is left must not point at a missing photo', async () => {
@@ -404,6 +480,85 @@ describe('recipe photos', () => {
       await env.DB!.prepare('drop trigger block_delete').run();
     }
     expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBeNull();
+  });
+
+  it('when a photo is replaced and removed at once, the recipe must never point at a missing file', async () => {
+    const next = new Uint8Array([...JPEG, 9]);
+    const change = {
+      PUT: (id: string, bindings = env) =>
+        send(ann, 'PUT', `recipe-photos/${id}`, next, AS_JPEG, bindings),
+      DELETE: (id: string, bindings = env) =>
+        send(ann, 'DELETE', `recipe-photos/${id}`, undefined, {}, bindings),
+    };
+    for (const [first, second] of [
+      ['PUT', 'DELETE'],
+      ['DELETE', 'PUT'],
+      ['PUT', 'PUT'],
+    ] as const) {
+      const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Raced')));
+      await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+      const racing = interrupted(/^update recipes set photo_path/, () => read(change[second](id)));
+      await read(change[first](id, racing));
+
+      const { photoPath } = await read(send(ann, 'GET', `records/recipes/${id}`));
+      expect(await filesOf('ann', id)).toEqual(photoPath ? [`ann/${photoPath}.jpg`] : []);
+    }
+  });
+
+  it('when the recipe is deleted during an upload, no file must be left behind', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Vanished')));
+    const racing = interrupted(/^update recipes set photo_path/, () =>
+      read(send(ann, 'DELETE', `records/recipes/${id}`)),
+    );
+    const upload = await send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG, racing);
+    expect(upload.status).toBe(404);
+    expect(await filesOf('ann', id)).toEqual([]);
+  });
+
+  it('when a photo is added while its recipe is being deleted, it must go too', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Late photo')));
+    const racing = interrupted(/^delete from recipes/, () =>
+      read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG)),
+    );
+    await read(send(ann, 'DELETE', `records/recipes/${id}`, undefined, {}, racing));
+    expect(await filesOf('ann', id)).toEqual([]);
+  });
+
+  it('when more files are left than one answer can name, all of them must be deleted', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Crowded')));
+    for (const name of ['a', 'b', 'c']) await env.PHOTOS!.put(`ann/${id}/${name}.jpg`, JPEG);
+    const PHOTOS = new Proxy(env.PHOTOS!, {
+      get: (bucket, key) =>
+        key === 'list'
+          ? (options: object) => bucket.list({ ...options, limit: 1 })
+          : Reflect.get(bucket, key),
+    });
+    await read(send(ann, 'DELETE', `records/recipes/${id}`, undefined, {}, { ...env, PHOTOS }));
+    expect(await filesOf('ann', id)).toEqual([]);
+  });
+
+  it('when the file cannot be deleted, removing the photo must fail and stay possible', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Stuck')));
+    const { photoPath } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const PHOTOS = new Proxy(env.PHOTOS!, {
+      get: (bucket, key) =>
+        key === 'delete' ? () => Promise.reject(new Error('down')) : Reflect.get(bucket, key),
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await send(
+      ann,
+      'DELETE',
+      `recipe-photos/${id}`,
+      undefined,
+      {},
+      { ...env, PHOTOS },
+    );
+    vi.restoreAllMocks();
+    expect(failed.status).toBe(500);
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBe(photoPath);
+
+    await read(send(ann, 'DELETE', `recipe-photos/${id}`));
+    expect(await filesOf('ann', id)).toEqual([]);
   });
 
   it('when a photo is shown again, it must be checked with the server and not sent twice', async () => {
