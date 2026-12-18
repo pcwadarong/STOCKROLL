@@ -1,4 +1,4 @@
-import { closestEntry } from '@/shared/lib/closest-match';
+import { closestEntry, editDistance } from '@/shared/lib/closest-match';
 import { isPlainNumber, readOption, readScale, scaleText } from '@/shared/lib/field-value';
 
 import { FUJI_PASTE } from './paste-fuji';
@@ -111,7 +111,7 @@ const fixHead = (
   line: string,
   byLabel: ReadonlyMap<string, Reader>,
   firstLabel: ReadonlyMap<Reader, string>,
-  fixed: Map<string, string>,
+  fixes: Fix[],
   valueStart: RegExp,
 ) => {
   const words = line.split(/\s+/);
@@ -123,52 +123,192 @@ const fixHead = (
   if (heads.some(({ name }) => byLabel.has(squash(name)))) return line;
   for (const { name, rest } of heads) {
     const key = squash(name);
-    if (!/^[a-z0-9]+$/.test(key) || !valueStart.test(rest)) continue;
+    // A name is words: "Colr +1" is a name and its value, not a longer name.
+    const wordy = name.split(' ').every(word => !/\d/.test(word) && !valueStart.test(word));
+    if (!wordy || !/^[a-z0-9]+$/.test(key) || !valueStart.test(rest)) continue;
     const reader = closestEntry(key, byLabel);
     if (!reader) continue;
     const label = firstLabel.get(reader)!;
-    fixed.set(label, name);
+    fixes.push({ at: 0, from: name });
     return `${label} ${rest}`;
   }
   return line;
 };
 
+/** Most words a misspelled name in the middle of a line has. */
+const MID_NAME_WORDS = 3;
+
+// A word that only separates: "|", "·", "/".
+const SEPARATOR = /^[^a-z0-9]+$/i;
+
+// A word a value ends with: a number, or a shift step ("B-5", "DR400").
+const ENDS_NUMBER = /\d[%.,;]?$/;
+
+/** A name rewritten in a line: where the known name now starts, and what was written. */
+type Fix = { at: number; from: string };
+
+/**
+ * The colon-less case of `fixLabels` past the head of the line: "Classic Neg. Hightlight -1".
+ * A name is only looked at between two values, right after one ends and with one following, so
+ * the words of a sentence ("and the colr +2 is nice") are never taken for a setting.
+ * @returns the line, and where each name was rewritten in it
+ */
+const fixMiddle = (
+  line: string,
+  byLabel: ReadonlyMap<string, Reader>,
+  firstLabel: ReadonlyMap<Reader, string>,
+  fixes: readonly Fix[],
+  valueStart: RegExp,
+  isValue: (text: string) => boolean,
+) => {
+  const words = line.split(/\s+/);
+  const starts = [...line.matchAll(/\S+/g)].map(match => match.index);
+  // By word, so the names rewritten before stay put as words are joined.
+  const fixedAt = new Map<number, string>();
+  for (const { at, from } of fixes) {
+    const index = starts.indexOf(at);
+    if (index >= 0) fixedAt.set(index, from);
+  }
+  // "Film Simulation Classic Neg. Hightlight": what ends right before may be a value of a few words.
+  const endsValue = (at: number) => {
+    // A separator on its own ("Off | CCFXB Weak") stands between the value and the name.
+    let index = at;
+    while (index > 1 && SEPARATOR.test(words[index - 1]!)) index--;
+    return (
+      ENDS_NUMBER.test(words[index - 1]!) ||
+      valueStart.test(words[index - 1]!) ||
+      Array.from({ length: Math.min(NAME_WORDS, index) }, (_, back) =>
+        words.slice(index - back - 1, index).join(' '),
+      ).some(isValue)
+    );
+  };
+  // A known name starting here is read as it is: "Color +1" is Color and its value.
+  const named = (index: number) =>
+    fixedAt.has(index) ||
+    Array.from({ length: NAME_WORDS }, (_, count) =>
+      squash(words.slice(index, index + count + 1).join(' ')),
+    ).some(key => byLabel.has(key));
+  // A name is words, so it ends before the first number or value word.
+  const wordsOfName = (index: number) => {
+    let count = 0;
+    while (
+      count < MID_NAME_WORDS &&
+      index + count < words.length - 1 &&
+      /^[a-z]/i.test(words[index + count]!) &&
+      !/\d/.test(words[index + count]!) &&
+      !valueStart.test(words[index + count]!)
+    )
+      count++;
+    return count;
+  };
+  // The value after a name must end where a value can: at the end of the line, a separator, or
+  // the next setting. "Sharpen 2 stops less" goes on as a sentence, so "Sharpen" is no name.
+  const valueEnds = (at: number) => {
+    const next = words[at + 1];
+    return (
+      next === undefined ||
+      /[,;|]$/.test(words[at]!) ||
+      named(at + 1) ||
+      valueStart.test(next) ||
+      // More of the value: "Auto R+3 B-5", "Daylight 5600K".
+      /\d/.test(next) ||
+      valueStart.test(words[at + 2] ?? '')
+    );
+  };
+  for (let index = 1; index < words.length - 1; index++) {
+    if (named(index) || !endsValue(index)) continue;
+    for (let longest = wordsOfName(index); longest > 0; longest--) {
+      const key = squash(words.slice(index, index + longest).join(' '));
+      const rest = words.slice(index + longest).join(' ');
+      if (!/^[a-z]+$/.test(key) || !valueStart.test(rest) || !valueEnds(index + longest)) continue;
+      const reader = closestEntry(key, byLabel);
+      if (!reader) continue;
+      // "Mnochromatic Color WC +2": of the words that read as that name, the ones nearest to how
+      // it is spelled, so a word of the value ("WC") is not taken into the name. On a tie the
+      // longer wins: "Clr Chrome Effect" is as near as "Clr Chrome" and the name has all three.
+      const labels = [...byLabel].filter(([, other]) => other === reader).map(([label]) => label);
+      const distance = (count: number) => {
+        const written = squash(words.slice(index, index + count).join(' '));
+        return Math.min(...labels.map(label => editDistance(written, label)));
+      };
+      const count = Array.from({ length: longest }, (_, fewer) => longest - fewer).reduce(
+        (best, fewer) =>
+          closestEntry(squash(words.slice(index, index + fewer).join(' ')), byLabel) === reader &&
+          distance(fewer) < distance(best)
+            ? fewer
+            : best,
+      );
+      // Nearer without its last words, but those words do not open a value ("WC +2"): which
+      // words are the name is not clear, so the name is left as written rather than guessed.
+      if (!valueStart.test(words.slice(index + count).join(' '))) break;
+      const name = words.slice(index, index + count).join(' ');
+      words.splice(index, count, firstLabel.get(reader)!);
+      for (const [at, from] of [...fixedAt]
+        .filter(([at]) => at > index)
+        .sort(([a], [b]) => a - b)) {
+        fixedAt.delete(at);
+        fixedAt.set(at - count + 1, from);
+      }
+      fixedAt.set(index, name);
+      break;
+    }
+  }
+  const offsets = words.map((_, index) => words.slice(0, index).join(' ').length + (index && 1));
+  return {
+    text: words.join(' '),
+    fixed: new Map([...fixedAt].map(([index, from]) => [offsets[index]!, from])),
+  };
+};
+
 /**
  * Rewrites misspelled setting names in a line to the names the reader knows, so
- * "Hightlight: -1" is read as Highlight. A name is looked at when a colon follows it, or when it
- * opens the line and a value plainly follows ("Hightlight -1").
- * @returns the line with known names, and which of them were rewritten from what
+ * "Hightlight: -1" is read as Highlight. A name is looked at when a colon follows it, when it
+ * opens the line and a value plainly follows ("Hightlight -1"), or when it stands between two
+ * values ("Classic Neg. Hightlight -1").
+ * @param isValue whether a text reads as values alone, with no name ("Classic Neg.")
+ * @returns the line with known names, and what was written where each was rewritten, by where
+ * the name starts: a name spelled right elsewhere in the line is not a guess
  */
 const fixLabels = (
   line: string,
   byLabel: ReadonlyMap<string, Reader>,
   parts: ReadonlySet<string>,
   valueStart: RegExp,
+  isValue: (text: string) => boolean,
 ) => {
-  const fixed = new Map<string, string>();
+  const fixes: Fix[] = [];
+  // How much the line has grown before the name being looked at, as names are rewritten.
+  let shift = 0;
   const firstLabel = new Map([...byLabel].reverse().map(([label, reader]) => [reader, label]));
-  const text = line.replace(NAMED_PART, (whole, lead: string, name: string, colon: string) => {
-    const words = name.trim().split(/\s+/);
-    if (parts.has(words.at(-1)!.toLowerCase())) return whole;
-    // "…Small Colr: +3": the name may trail words of the value before it, so the longest
-    // ending that is a name wins.
-    for (let start = 0; start < words.length; start++) {
-      const candidate = words.slice(start).join(' ');
-      const key = squash(candidate);
-      if (byLabel.has(key)) return whole;
-      if (!/^[a-z0-9]+$/.test(key)) continue;
-      const reader = closestEntry(key, byLabel);
-      if (!reader) continue;
-      const label = firstLabel.get(reader)!;
-      fixed.set(label, candidate);
-      return `${lead}${[...words.slice(0, start), label].join(' ')}${colon}`;
-    }
-    return whole;
-  });
-  return {
-    text: fixed.size > 0 ? text : fixHead(text, byLabel, firstLabel, fixed, valueStart),
-    fixed,
-  };
+  const text = line.replace(
+    NAMED_PART,
+    (whole, lead: string, name: string, colon: string, offset: number) => {
+      const words = name.trim().split(/\s+/);
+      if (parts.has(words.at(-1)!.toLowerCase())) return whole;
+      // "…Small Colr: +3": the name may trail words of the value before it, so the longest
+      // ending that is a name wins.
+      for (let start = 0; start < words.length; start++) {
+        const candidate = words.slice(start).join(' ');
+        const key = squash(candidate);
+        if (byLabel.has(key)) return whole;
+        if (!/^[a-z0-9]+$/.test(key)) continue;
+        const reader = closestEntry(key, byLabel);
+        if (!reader) continue;
+        const label = firstLabel.get(reader)!;
+        const before = words.slice(0, start).join(' ');
+        const rewritten = `${lead}${[before, label].filter(Boolean).join(' ')}${colon}`;
+        fixes.push({
+          at: offset + shift + lead.length + (before ? before.length + 1 : 0),
+          from: candidate,
+        });
+        shift += rewritten.length - whole.length;
+        return rewritten;
+      }
+      return whole;
+    },
+  );
+  const headed = fixes.length > 0 ? text : fixHead(text, byLabel, firstLabel, fixes, valueStart);
+  return fixMiddle(headed, byLabel, firstLabel, fixes, valueStart, isValue);
 };
 
 /**
@@ -328,6 +468,11 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     }
   };
 
+  const isValue = (part: string) => {
+    const finds = spec?.bare(part) ?? [];
+    return finds.length > 0 && finds.every(find => !find.guessed);
+  };
+
   const lines = text
     // Full-width digits, signs and colons become their plain forms.
     .normalize('NFKC')
@@ -341,7 +486,7 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     refused = [];
     trailing = [];
     const row = spec ? unrow(original, byLabel) : original;
-    const { text: line, fixed } = fixLabels(row, byLabel, parts, opensValue);
+    const { text: line, fixed } = fixLabels(row, byLabel, parts, opensValue, isValue);
     const matches = [...line.matchAll(pattern)];
     const head = tidy(line.slice(0, matches[0]?.index ?? 0));
     const headFinds = head ? (spec?.bare(head) ?? []).filter(find => !find.guessed) : [];
@@ -388,7 +533,7 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
       }
       const [value, stray] = splitStray(line.slice(start, end), parts);
       const label = squash(match[0]);
-      const misspelled = fixed.get(label);
+      const misspelled = fixed.get(match.index);
       const writesBefore = writes;
       const unused = byLabel
         .get(label)

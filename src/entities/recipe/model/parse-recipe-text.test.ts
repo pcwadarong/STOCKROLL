@@ -346,6 +346,113 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     });
   });
 
+  it('when a misspelled name without a colon follows a value mid-line, it must be read and flagged', () => {
+    expect(parseRecipeText('fujifilm', 'Classic Neg. Hightlight -1 Shadow +1')).toEqual({
+      settings: { simulation: 'Classic Neg.', highlight: '-1', shadow: '+1' },
+      flags: [{ key: 'highlight', kind: 'label', from: 'Hightlight', to: '-1' }],
+      unread: [],
+    });
+    expect(parseRecipeText('fujifilm', 'Highlight -1, Shadw +1, Colr +2').flags).toEqual([
+      { key: 'shadow', kind: 'label', from: 'Shadw', to: '+1' },
+      { key: 'color', kind: 'label', from: 'Colr', to: '+2' },
+    ]);
+    expect(parseRecipeText('ricoh', 'Saturation +1 Hue -2 Contrst +1').settings).toEqual({
+      saturation: '+1',
+      hue: '-2',
+      contrast: '+1',
+    });
+  });
+
+  it('when a name spelled right follows a value mid-line, it must be read as written', () => {
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Color +1 DR400')).toEqual({
+      settings: { highlight: '-1', color: '+1', dynamicRange: 'DR400' },
+      flags: [],
+      unread: [],
+    });
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Colr +1 DR400').settings).toEqual({
+      highlight: '-1',
+      color: '+1',
+      dynamicRange: 'DR400',
+    });
+  });
+
+  it('when a misspelled name opens a line and another setting follows its value, both must be read', () => {
+    expect(parseRecipeText('fujifilm', 'Colr +1 DR400')).toEqual({
+      settings: { color: '+1', dynamicRange: 'DR400' },
+      flags: [{ key: 'color', kind: 'label', from: 'Colr', to: '+1' }],
+      unread: [],
+    });
+  });
+
+  it('when a mid-line misspelled name is later given spelled right, the stated value must win', () => {
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Clarty +1 Clarity +2')).toEqual({
+      settings: { highlight: '-1', clarity: '+2' },
+      flags: [],
+      unread: [],
+    });
+  });
+
+  it('when a named setting comes before a mid-line misspelled name, it must still be read', () => {
+    expect(parseRecipeText('fujifilm', 'Film Simulation Classic Neg. Hightlight -1')).toEqual({
+      settings: { simulation: 'Classic Neg.', highlight: '-1' },
+      flags: [{ key: 'highlight', kind: 'label', from: 'Hightlight', to: '-1' }],
+      unread: [],
+    });
+  });
+
+  it('when a misspelled name follows a white balance shift, its value must not be read as a shift', () => {
+    expect(parseRecipeText('fujifilm', 'WB Auto R+3 B-5 Hightlight -1')).toEqual({
+      settings: { whiteBalance: 'Auto', wbShiftR: '+3', wbShiftB: '-5', highlight: '-1' },
+      flags: [{ key: 'highlight', kind: 'label', from: 'Hightlight', to: '-1' }],
+      unread: [],
+    });
+  });
+
+  it('when a name-like word after a value starts a sentence, it must not be taken for a setting', () => {
+    const { settings, flags } = parseRecipeText(
+      'fujifilm',
+      'DR200 Sharpen 2 stops less if you like it soft',
+    );
+    expect(settings.sharpness).toBeUndefined();
+    expect(flags).toEqual([]);
+  });
+
+  it('when a misspelled name stands between separators, the separator must not be taken into it', () => {
+    expect(parseRecipeText('fujifilm', 'Grain Off | CCFXB Weak | Color -3').flags).toEqual([
+      { key: 'colorChromeFxBlue', kind: 'label', from: 'CCFXB', to: 'Weak' },
+    ]);
+  });
+
+  it('when a misspelled name is followed by more of its value, all of it must be read', () => {
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Whte Balance Auto R+3 B-5').settings).toEqual({
+      highlight: '-1',
+      whiteBalance: 'Auto',
+      wbShiftR: '+3',
+      wbShiftB: '-5',
+    });
+    expect(
+      parseRecipeText('fujifilm', 'Highlight -1 Clr Chrome Effect Strong Shadow +1').flags,
+    ).toEqual([{ key: 'colorChrome', kind: 'label', from: 'Clr Chrome Effect', to: 'Strong' }]);
+  });
+
+  it('when it is unclear which words of a misspelled name are the name, nothing must be guessed', () => {
+    // "WC" belongs to the value, but the name without it is not followed by a value either.
+    expect(parseRecipeText('fujifilm', 'Acros Mnochromatic Color WC +2 MG -1')).toEqual({
+      settings: {},
+      flags: [],
+      unread: ['Acros Mnochromatic Color WC +2 MG -1'],
+    });
+  });
+
+  it('when a name-like word mid-line does not follow a value, it must not be taken for a setting', () => {
+    const { settings, flags } = parseRecipeText(
+      'fujifilm',
+      'Highlight -1 Shadow +1 and the colr +2 is nice',
+    );
+    expect(settings.color).toBeUndefined();
+    expect(flags).toEqual([]);
+  });
+
   it('when a line without a colon is prose, it must not be taken for a misspelled name', () => {
     expect(parseRecipeText('fujifilm', 'Shadowy alley at 5 pm\nColors of autumn').settings).toEqual(
       {},
@@ -365,6 +472,14 @@ describe('parseRecipeText (guessing at misspellings)', () => {
 
   it('when a short unknown name is near no label, it must stay unread', () => {
     expect(parseRecipeText('fujifilm', 'Lens: XF 23mm\nISO: 400').settings).toEqual({});
+  });
+
+  it('when words of a listed value are left over, they must be handed back with their signs', () => {
+    expect(parseRecipeText('fujifilm', 'Grain: Strong, Tiny +1').unread).toEqual(['Tiny +1']);
+  });
+
+  it('when only punctuation is left over from a listed value, nothing must be handed back', () => {
+    expect(parseRecipeText('fujifilm', 'Grain: Strong.\nGrain size: (Small)').unread).toEqual([]);
   });
 
   it('when a misspelled name follows a value on the same line, it must not swallow the value', () => {
