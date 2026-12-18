@@ -401,6 +401,10 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     expect(parseRecipeText('fujifilm', 'Lens: XF 23mm\nISO: 400').settings).toEqual({});
   });
 
+  it('when words of a listed value are left over, they must be handed back with their signs', () => {
+    expect(parseRecipeText('fujifilm', 'Grain: Strong, Tiny +1').unread).toEqual(['Tiny +1']);
+  });
+
   it('when a misspelled name follows a value on the same line, it must not swallow the value', () => {
     const { settings } = parseRecipeText('fujifilm', 'Grain Effect: Strong Small Colr: +3');
     expect(settings).toEqual({ grainStrength: 'Strong', grainSize: 'Small', color: '+3' });

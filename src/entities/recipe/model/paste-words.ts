@@ -174,10 +174,13 @@ export const picked =
     });
     // Nothing recognized: the caller reports the whole setting, name included.
     if (used.length === 0) return undefined;
-    return value
-      .split(NOT_WORD)
-      .filter(token => token && !used.includes(token))
-      .join(' ');
+    // Only the used words come out; the rest stays as written, signs included ("Colr +2").
+    const rest = used.reduce(
+      (text, token) =>
+        text.replace(new RegExp(`(?<![a-z0-9${HANGUL}])${token}(?![a-z0-9${HANGUL}])`, 'i'), ' '),
+      value,
+    );
+    return tidy(rest.replace(/(?:\s*[,;|·/&])+\s*(?=[,;|·/&]|$)/g, '').replace(/\s+/g, ' '));
   };
 
 // Signed steps at the end of a white balance, with nothing to say which axis each is.
