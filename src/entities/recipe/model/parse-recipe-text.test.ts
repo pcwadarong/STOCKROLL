@@ -376,6 +376,14 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     });
   });
 
+  it('when a misspelled name opens a line and another setting follows its value, both must be read', () => {
+    expect(parseRecipeText('fujifilm', 'Colr +1 DR400')).toEqual({
+      settings: { color: '+1', dynamicRange: 'DR400' },
+      flags: [{ key: 'color', kind: 'label', from: 'Colr', to: '+1' }],
+      unread: [],
+    });
+  });
+
   it('when a mid-line misspelled name is later given spelled right, the stated value must win', () => {
     expect(parseRecipeText('fujifilm', 'Highlight -1 Clarty +1 Clarity +2')).toEqual({
       settings: { highlight: '-1', clarity: '+2' },

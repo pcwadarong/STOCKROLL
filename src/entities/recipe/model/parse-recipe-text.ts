@@ -123,7 +123,9 @@ const fixHead = (
   if (heads.some(({ name }) => byLabel.has(squash(name)))) return line;
   for (const { name, rest } of heads) {
     const key = squash(name);
-    if (!/^[a-z0-9]+$/.test(key) || !valueStart.test(rest)) continue;
+    // A name is words: "Colr +1" is a name and its value, not a longer name.
+    const wordy = name.split(' ').every(word => !/\d/.test(word) && !valueStart.test(word));
+    if (!wordy || !/^[a-z0-9]+$/.test(key) || !valueStart.test(rest)) continue;
     const reader = closestEntry(key, byLabel);
     if (!reader) continue;
     const label = firstLabel.get(reader)!;
