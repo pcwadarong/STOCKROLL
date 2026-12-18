@@ -181,9 +181,9 @@ const misreadNumber = (value: string) => {
 };
 
 // A number followed by words, as when a line runs on past a setting: "+2 ISO up to 3200". Not a
-// range or a choice ("-1 to +1", "+1 up to +2", "+1 or +2"), which is no single value to keep.
+// range or a choice ("-1 to +1", "+1 up to +2", "+1 or +2", "+1 vs +2"), which is no single value to keep.
 const NUMBER_THEN_WORDS =
-  /^([+-]?\s*\d+(?:\.\d+)?)\s+(?!(?:to|or|and|through|thru|up\s+to)\b)([a-z].*)$/i;
+  /^([+-]?\s*\d+(?:\.\d+)?)\s+(?!(?:to|or|and|versus|vs\.?|through|thru|up\s+(?:to|through))\b)([a-z].*)$/i;
 
 /**
  * Tells why a system's form could not hold a value, or nothing when it can. The form's own field

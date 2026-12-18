@@ -1,3 +1,4 @@
+import { VisuallyHidden } from '@seed-design/react';
 import { useRef, useState } from 'react';
 
 import {
@@ -96,9 +97,13 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
         </Button>
       </div>
       {/* What was filled is marked at each field below. Only what could not be used is listed
-          here, and announced, because it shows up nowhere else. */}
+          here, because it shows up nowhere else. The count is for screen readers only: the
+          field marks are not announced, so without it a paste that worked says nothing. */}
       <div ref={resultRef} role="status" tabIndex={-1} className={css.pasteResult}>
         {result && filled === 0 && <p className={css.pasteCount}>Nothing filled in</p>}
+        {filled > 0 && (
+          <VisuallyHidden>{`Filled ${filled} ${filled === 1 ? 'field' : 'fields'}`}</VisuallyHidden>
+        )}
         {better && (
           <div className={css.pasteGroup}>
             <p className={css.note}>
