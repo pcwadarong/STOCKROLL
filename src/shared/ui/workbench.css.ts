@@ -53,6 +53,8 @@ export const stage = style({
   minHeight: 0,
   overflow: 'hidden',
   padding: vars.$dimension.x6,
+  // The preview is the left column, so a notch on the left of a phone held sideways is its edge.
+  paddingLeft: `max(${vars.$dimension.x6}, env(safe-area-inset-left))`,
   outline: '1px dashed transparent',
   outlineOffset: `calc(${vars.$dimension.x2} * -1)`,
   '@media': {
@@ -64,7 +66,8 @@ export const stage = style({
       // `svh`, not `dvh`: the height must not jump when the browser toolbar collapses on scroll.
       height: `${COMPACT_STAGE_SVH}svh`,
       transition: `height ${vars.$duration.d4} ${vars.$timingFunction.easing}`,
-      paddingInline: vars.$dimension.x3,
+      paddingLeft: `max(${vars.$dimension.x3}, env(safe-area-inset-left))`,
+      paddingRight: `max(${vars.$dimension.x3}, env(safe-area-inset-right))`,
       paddingBottom: vars.$dimension.x3,
       // Once the app bar has scrolled away the preview sits at the very top, under the notch.
       paddingTop: `max(${vars.$dimension.x5}, env(safe-area-inset-top))`,
@@ -117,6 +120,8 @@ export const panel = style({
   flexDirection: 'column',
   gap: vars.$dimension.x8,
   padding: vars.$dimension.x5,
+  // The right column, so it takes the right-hand notch; stacked under the preview it takes both.
+  paddingRight: `max(${vars.$dimension.x5}, env(safe-area-inset-right))`,
   paddingBottom: `max(${vars.$dimension.x4}, env(safe-area-inset-bottom))`,
   overflowY: 'auto',
   background: vars.$color.bg.layerDefault,
@@ -127,6 +132,7 @@ export const panel = style({
     [COMPACT_MEDIA_QUERY]: {
       borderLeft: 0,
       overflowY: 'visible',
+      paddingLeft: `max(${vars.$dimension.x5}, env(safe-area-inset-left))`,
       paddingBottom: `calc(${vars.$dimension.x8} + env(safe-area-inset-bottom))`,
     },
   },

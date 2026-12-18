@@ -46,6 +46,9 @@ export const content = style({
   maxWidth: '44rem',
   marginInline: 'auto',
   padding: vars.$dimension.x4,
+  // Clear of the notch on a phone held sideways.
+  paddingLeft: `max(${vars.$dimension.x4}, env(safe-area-inset-left))`,
+  paddingRight: `max(${vars.$dimension.x4}, env(safe-area-inset-right))`,
   paddingTop: vars.$dimension.x6,
   paddingBottom: vars.$dimension.x10,
   '@media': {

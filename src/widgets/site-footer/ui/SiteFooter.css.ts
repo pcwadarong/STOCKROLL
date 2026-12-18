@@ -11,6 +11,9 @@ export const footer = style({
   justifyContent: 'space-between',
   gap: vars.$dimension.x4,
   padding: vars.$dimension.x4,
+  // A phone held sideways is wider than the compact layout, so the footer shows next to the notch.
+  paddingLeft: `max(${vars.$dimension.x4}, env(safe-area-inset-left))`,
+  paddingRight: `max(${vars.$dimension.x4}, env(safe-area-inset-right))`,
   paddingBottom: `max(${vars.$dimension.x4}, env(safe-area-inset-bottom))`,
   background: vars.$color.fg.neutral,
   color: beige,

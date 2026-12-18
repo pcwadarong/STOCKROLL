@@ -21,6 +21,7 @@ export const bar = style({
       zIndex: 20,
       display: 'block',
       paddingBottom: 'env(safe-area-inset-bottom)',
+      paddingInline: 'env(safe-area-inset-left) env(safe-area-inset-right)',
       background: vars.$color.bg.layerBasement,
       borderTop: `1px solid ${vars.$color.stroke.neutralWeak}`,
     },
