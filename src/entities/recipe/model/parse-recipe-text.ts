@@ -180,6 +180,10 @@ const misreadNumber = (value: string) => {
   return isPlainNumber(digits) ? digits : undefined;
 };
 
+// A number followed by words, as when a line runs on past a setting: "+2 ISO up to 3200". Not a
+// range or a choice ("-1 to +1", "+1 or +2"), which is no single value to keep.
+const NUMBER_THEN_WORDS = /^([+-]?\s*\d+(?:\.\d+)?)\s+(?!(?:to|or|and)\b)([a-z].*)$/i;
+
 /**
  * Tells why a system's form could not hold a value, or nothing when it can. The form's own field
  * definitions decide, so pasting accepts exactly what the controls offer. Typed fields take
@@ -272,13 +276,21 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
   const names = writtenLabels(system);
   // Values read off the current line that the form could not hold, reported with the line.
   let refused: string[] = [];
+  // Words cut off the end of a number on the current line, reported with the line.
+  let trailing: string[] = [];
   let writes = 0;
 
   const refuse = (value: string, why: string) => {
     writes++;
     refused.push(`${value} — ${why}`);
   };
-  const store = (key: string, value: string, guess?: Pick<PasteFlag, 'kind' | 'from'>) => {
+  const store = (key: string, written: string, guess?: Pick<PasteFlag, 'kind' | 'from'>) => {
+    // Without colons a value runs to the next known name, so a number can carry the words that
+    // follow it. The number is kept and the words handed back.
+    const cut = written.match(NUMBER_THEN_WORDS);
+    const scaled = SYSTEMS[system].fields.find(item => item.key === key)?.type === 'scale';
+    const value = spec && scaled && cut ? cut[1]!.replace(/\s+/g, '') : written;
+    if (value !== written) trailing.push(cut![2]!);
     // Values of these systems are picked from the camera's menu. One the menu does not have is
     // not filled in to be corrected later: it is handed back, as written, with what is wrong.
     const wrong = spec && misfit(system, spec, key, value);
@@ -325,6 +337,7 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
   for (const original of lines) {
     const before = writes;
     refused = [];
+    trailing = [];
     const row = spec ? unrow(original, byLabel) : original;
     const { text: line, fixed } = fixLabels(row, byLabel, parts, opensValue);
     const matches = [...line.matchAll(pattern)];
@@ -394,7 +407,7 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     if (labels.length === 0) readBare(line, false);
 
     if (writes === before) unread.push(original);
-    else unread.push(...refused, ...strays);
+    else unread.push(...refused, ...strays, ...trailing);
   }
 
   // In the order the fields were filled, so the list reads like the form.

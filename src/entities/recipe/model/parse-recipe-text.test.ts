@@ -226,6 +226,26 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     });
   });
 
+  it('when words follow a number setting, it must keep the number and hand back the words', () => {
+    const { settings, unread } = parseRecipeText(
+      'fujifilm',
+      'Classic Neg. Highlight -1 Color +2 ISO up to 3200 Great for sunny days',
+    );
+    expect(settings).toMatchObject({ highlight: '-1', color: '+2' });
+    expect(unread).toEqual(['ISO up to 3200 Great for sunny days']);
+    expect(parseRecipeText('ricoh', 'Saturation: +1 great for portraits')).toEqual({
+      settings: { saturation: '+1' },
+      flags: [],
+      unread: ['great for portraits'],
+    });
+  });
+
+  it('when a number setting is given as a choice, it must hand back the whole value', () => {
+    expect(parseRecipeText('fujifilm', 'Color: +1 or +2').unread).toEqual([
+      'Color: +1 or +2 — not a number',
+    ]);
+  });
+
   it('when a refused value is followed by one the form can hold, it must fill in the later value', () => {
     expect(parseRecipeText('fujifilm', 'Shadow: +5\nShadow: +1')).toEqual({
       settings: { shadow: '+1' },
