@@ -363,6 +363,35 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     });
   });
 
+  it('when a name spelled right follows a value mid-line, it must be read as written', () => {
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Color +1 DR400')).toEqual({
+      settings: { highlight: '-1', color: '+1', dynamicRange: 'DR400' },
+      flags: [],
+      unread: [],
+    });
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Colr +1 DR400').settings).toEqual({
+      highlight: '-1',
+      color: '+1',
+      dynamicRange: 'DR400',
+    });
+  });
+
+  it('when a mid-line misspelled name is later given spelled right, the stated value must win', () => {
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Clarty +1 Clarity +2')).toEqual({
+      settings: { highlight: '-1', clarity: '+2' },
+      flags: [],
+      unread: [],
+    });
+  });
+
+  it('when a named setting comes before a mid-line misspelled name, it must still be read', () => {
+    expect(parseRecipeText('fujifilm', 'Film Simulation Classic Neg. Hightlight -1')).toEqual({
+      settings: { simulation: 'Classic Neg.', highlight: '-1' },
+      flags: [{ key: 'highlight', kind: 'label', from: 'Hightlight', to: '-1' }],
+      unread: [],
+    });
+  });
+
   it('when a misspelled name follows a white balance shift, its value must not be read as a shift', () => {
     expect(parseRecipeText('fujifilm', 'WB Auto R+3 B-5 Hightlight -1')).toEqual({
       settings: { whiteBalance: 'Auto', wbShiftR: '+3', wbShiftB: '-5', highlight: '-1' },
@@ -403,6 +432,10 @@ describe('parseRecipeText (guessing at misspellings)', () => {
 
   it('when words of a listed value are left over, they must be handed back with their signs', () => {
     expect(parseRecipeText('fujifilm', 'Grain: Strong, Tiny +1').unread).toEqual(['Tiny +1']);
+  });
+
+  it('when only punctuation is left over from a listed value, nothing must be handed back', () => {
+    expect(parseRecipeText('fujifilm', 'Grain: Strong.\nGrain size: (Small)').unread).toEqual([]);
   });
 
   it('when a misspelled name follows a value on the same line, it must not swallow the value', () => {

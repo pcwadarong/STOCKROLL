@@ -111,7 +111,7 @@ const fixHead = (
   line: string,
   byLabel: ReadonlyMap<string, Reader>,
   firstLabel: ReadonlyMap<Reader, string>,
-  fixed: Map<string, string>,
+  fixes: Fix[],
   valueStart: RegExp,
 ) => {
   const words = line.split(/\s+/);
@@ -127,7 +127,7 @@ const fixHead = (
     const reader = closestEntry(key, byLabel);
     if (!reader) continue;
     const label = firstLabel.get(reader)!;
-    fixed.set(label, name);
+    fixes.push({ at: 0, from: name });
     return `${label} ${rest}`;
   }
   return line;
@@ -139,45 +139,81 @@ const MID_NAME_WORDS = 3;
 // A word a value ends with: a number, or a shift step ("B-5", "DR400").
 const ENDS_NUMBER = /\d[%.,;]?$/;
 
+/** A name rewritten in a line: where the known name now starts, and what was written. */
+type Fix = { at: number; from: string };
+
 /**
  * The colon-less case of `fixLabels` past the head of the line: "Classic Neg. Hightlight -1".
  * A name is only looked at between two values, right after one ends and with one following, so
  * the words of a sentence ("and the colr +2 is nice") are never taken for a setting.
+ * @returns the line, and where each name was rewritten in it
  */
 const fixMiddle = (
   line: string,
   byLabel: ReadonlyMap<string, Reader>,
   firstLabel: ReadonlyMap<Reader, string>,
-  fixed: Map<string, string>,
+  fixes: readonly Fix[],
   valueStart: RegExp,
   isValue: (text: string) => boolean,
 ) => {
   const words = line.split(/\s+/);
-  const endsValue = (index: number) => {
-    const last = words[index - 1]!;
-    return (
-      ENDS_NUMBER.test(last) || valueStart.test(last) || isValue(words.slice(0, index).join(' '))
-    );
+  const starts = [...line.matchAll(/\S+/g)].map(match => match.index);
+  // By word, so the names rewritten before stay put as words are joined.
+  const fixedAt = new Map<number, string>();
+  for (const { at, from } of fixes) {
+    const index = starts.indexOf(at);
+    if (index >= 0) fixedAt.set(index, from);
+  }
+  // "Film Simulation Classic Neg. Hightlight": what ends right before may be a value of a few words.
+  const endsValue = (index: number) =>
+    ENDS_NUMBER.test(words[index - 1]!) ||
+    valueStart.test(words[index - 1]!) ||
+    Array.from({ length: Math.min(NAME_WORDS, index) }, (_, back) =>
+      words.slice(index - back - 1, index).join(' '),
+    ).some(isValue);
+  // A known name starting here is read as it is: "Color +1" is Color and its value.
+  const named = (index: number) =>
+    fixedAt.has(index) ||
+    Array.from({ length: NAME_WORDS }, (_, count) =>
+      squash(words.slice(index, index + count + 1).join(' ')),
+    ).some(key => byLabel.has(key));
+  // A name is words, so it ends before the first number or value word.
+  const wordsOfName = (index: number) => {
+    let count = 0;
+    while (
+      count < MID_NAME_WORDS &&
+      index + count < words.length - 1 &&
+      !/\d/.test(words[index + count]!) &&
+      !valueStart.test(words[index + count]!)
+    )
+      count++;
+    return count;
   };
   for (let index = 1; index < words.length - 1; index++) {
-    if (!endsValue(index)) continue;
-    const most = Math.min(MID_NAME_WORDS, words.length - 1 - index);
-    for (let count = most; count > 0; count--) {
+    if (named(index) || !endsValue(index)) continue;
+    for (let count = wordsOfName(index); count > 0; count--) {
       const name = words.slice(index, index + count).join(' ');
       const key = squash(name);
-      if (byLabel.has(key)) break;
       const rest = words.slice(index + count).join(' ');
-      if (!/^[a-z0-9]+$/.test(key) || valueStart.test(name) || !valueStart.test(rest)) continue;
+      if (!/^[a-z]+$/.test(key) || !valueStart.test(rest)) continue;
       const reader = closestEntry(key, byLabel);
       if (!reader) continue;
-      const label = firstLabel.get(reader)!;
-      if (fixed.has(label)) continue;
-      fixed.set(label, name);
-      words.splice(index, count, label);
+      words.splice(index, count, firstLabel.get(reader)!);
+      for (const [at, from] of [...fixedAt]
+        .filter(([at]) => at > index)
+        .sort(([a], [b]) => a - b)) {
+        fixedAt.delete(at);
+        fixedAt.set(at - count + 1, from);
+      }
+      fixedAt.set(index, name);
       break;
     }
   }
-  return words.join(' ');
+  const offsets = words.map((_, index) => words.slice(0, index).join(' ').length + (index && 1));
+  return {
+    text: words.join(' '),
+    fixed: new Map([...fixedAt].map(([index, from]) => [offsets[index]!, from])),
+  };
 };
 
 /**
@@ -186,7 +222,8 @@ const fixMiddle = (
  * opens the line and a value plainly follows ("Hightlight -1"), or when it stands between two
  * values ("Classic Neg. Hightlight -1").
  * @param isValue whether a text reads as values alone, with no name ("Classic Neg.")
- * @returns the line with known names, and which of them were rewritten from what
+ * @returns the line with known names, and what was written where each was rewritten, by where
+ * the name starts: a name spelled right elsewhere in the line is not a guess
  */
 const fixLabels = (
   line: string,
@@ -195,28 +232,39 @@ const fixLabels = (
   valueStart: RegExp,
   isValue: (text: string) => boolean,
 ) => {
-  const fixed = new Map<string, string>();
+  const fixes: Fix[] = [];
+  // How much the line has grown before the name being looked at, as names are rewritten.
+  let shift = 0;
   const firstLabel = new Map([...byLabel].reverse().map(([label, reader]) => [reader, label]));
-  const text = line.replace(NAMED_PART, (whole, lead: string, name: string, colon: string) => {
-    const words = name.trim().split(/\s+/);
-    if (parts.has(words.at(-1)!.toLowerCase())) return whole;
-    // "…Small Colr: +3": the name may trail words of the value before it, so the longest
-    // ending that is a name wins.
-    for (let start = 0; start < words.length; start++) {
-      const candidate = words.slice(start).join(' ');
-      const key = squash(candidate);
-      if (byLabel.has(key)) return whole;
-      if (!/^[a-z0-9]+$/.test(key)) continue;
-      const reader = closestEntry(key, byLabel);
-      if (!reader) continue;
-      const label = firstLabel.get(reader)!;
-      fixed.set(label, candidate);
-      return `${lead}${[...words.slice(0, start), label].join(' ')}${colon}`;
-    }
-    return whole;
-  });
-  const headed = fixed.size > 0 ? text : fixHead(text, byLabel, firstLabel, fixed, valueStart);
-  return { text: fixMiddle(headed, byLabel, firstLabel, fixed, valueStart, isValue), fixed };
+  const text = line.replace(
+    NAMED_PART,
+    (whole, lead: string, name: string, colon: string, offset: number) => {
+      const words = name.trim().split(/\s+/);
+      if (parts.has(words.at(-1)!.toLowerCase())) return whole;
+      // "…Small Colr: +3": the name may trail words of the value before it, so the longest
+      // ending that is a name wins.
+      for (let start = 0; start < words.length; start++) {
+        const candidate = words.slice(start).join(' ');
+        const key = squash(candidate);
+        if (byLabel.has(key)) return whole;
+        if (!/^[a-z0-9]+$/.test(key)) continue;
+        const reader = closestEntry(key, byLabel);
+        if (!reader) continue;
+        const label = firstLabel.get(reader)!;
+        const before = words.slice(0, start).join(' ');
+        const rewritten = `${lead}${[before, label].filter(Boolean).join(' ')}${colon}`;
+        fixes.push({
+          at: offset + shift + lead.length + (before ? before.length + 1 : 0),
+          from: candidate,
+        });
+        shift += rewritten.length - whole.length;
+        return rewritten;
+      }
+      return whole;
+    },
+  );
+  const headed = fixes.length > 0 ? text : fixHead(text, byLabel, firstLabel, fixes, valueStart);
+  return fixMiddle(headed, byLabel, firstLabel, fixes, valueStart, isValue);
 };
 
 /**
@@ -441,7 +489,7 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
       }
       const [value, stray] = splitStray(line.slice(start, end), parts);
       const label = squash(match[0]);
-      const misspelled = fixed.get(label);
+      const misspelled = fixed.get(match.index);
       const writesBefore = writes;
       const unused = byLabel
         .get(label)
