@@ -77,8 +77,7 @@ type FormProps = {
   onCancel: () => void;
 };
 
-const TITLES: Record<Mode, (version: number, next: number) => string> = {
-  new: () => 'New recipe',
+const TITLES: Record<Exclude<Mode, 'new'>, (version: number, next: number) => string> = {
   details: () => 'Name and state',
   correct: version => `Correct v${version}`,
   version: (_version, next) => `New version — v${next}`,
@@ -117,21 +116,18 @@ const RecipeEditForm = ({
 
   const fill = ({ settings, flags }: ParsedRecipeText) => {
     setValues(prev => ({ ...prev, ...settings }));
-    // Every field the paste filled says so under it: in red with what to check when it was
-    // flagged (a field can carry two remarks), in green otherwise. A field filled again loses
-    // its old remark.
-    const filled = Object.fromEntries(
-      Object.keys(settings).map((key): [string, FieldNote] => {
+    // A field the paste flagged says under it what to check (a field can carry two remarks).
+    // The rest need no remark: the value is in the field, and the paste box counts them. A field
+    // filled again loses its old remark.
+    setGuessed(prev => {
+      const next = { ...prev };
+      for (const key of Object.keys(settings)) {
         const remarks = flags.filter(flag => flag.key === key).map(flagText);
-        return [
-          key,
-          remarks.length > 0
-            ? { text: remarks.join(' · '), tone: 'alert' }
-            : { text: 'Pasted', tone: 'done' },
-        ];
-      }),
-    );
-    setGuessed(prev => ({ ...prev, ...filled }));
+        if (remarks.length > 0) next[key] = { text: remarks.join(' · '), tone: 'alert' };
+        else delete next[key];
+      }
+      return next;
+    });
   };
 
   const change = (key: string, value: string) => {
@@ -222,7 +218,6 @@ const RecipeEditForm = ({
       {mode === 'new' && sources.length > 0 && (
         <PickField
           label="Copy settings from"
-          indicator="Optional"
           value={source}
           options={sources}
           onChange={copyFrom}
@@ -237,6 +232,8 @@ const RecipeEditForm = ({
             onChange={change}
             notes={guessed}
             controls={CONTROLS[system]}
+            // Every setting is optional, and an empty one already reads "Not set".
+            tagOptional={false}
             // What changed is shown against the version being edited. A new recipe, or the first
             // version of one, has nothing to compare with — every value would read as new.
             baseline={mode !== 'new' && version ? initial : undefined}
@@ -340,7 +337,10 @@ export const RecipeEditPage = () => {
       />
 
       <RecordsGate what="recipes">
-        <Panel title={TITLES[mode](version?.version ?? 0, nextVersion)}>
+        {/* A new recipe's page title already says it; the other modes name the version. */}
+        <Panel
+          title={mode === 'new' ? undefined : TITLES[mode](version?.version ?? 0, nextVersion)}
+        >
           {!ready || missing ? (
             ready ? (
               <MissingRecord what="recipe" />

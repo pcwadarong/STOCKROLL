@@ -48,8 +48,8 @@ type RecordFormProps = {
   values: RecordValues;
   onChange: (key: string, value: string) => void;
   /**
-   * A remark per field key, shown under that field: `alert` in red for a value that needs a
-   * second look before saving, `done` in green for one that was filled in for the user.
+   * A remark per field key, shown under that field in red: a value that needs a second look
+   * before saving.
    */
   notes?: Readonly<Record<string, FieldNote>>;
   /** Controls that draw several fields together, in place of the fields' own inputs. */
@@ -59,6 +59,11 @@ type RecordFormProps = {
    * Leave out when there is nothing to compare with, such as a new recipe.
    */
   baseline?: Readonly<Record<string, string>>;
+  /**
+   * Whether fields that are not required say "Optional". Turn off for a form where every field is
+   * optional, where the tag on each one says nothing.
+   */
+  tagOptional?: boolean;
 };
 
 const textOf = (value: RecordValues[string]) =>
@@ -231,6 +236,7 @@ export const RecordForm = ({
   notes,
   controls = [],
   baseline,
+  tagOptional = true,
 }: RecordFormProps) => (
   <div className={css.root}>
     {fields.map((field, index) => {
@@ -283,7 +289,7 @@ export const RecordForm = ({
         field.type === 'select' ? (
           <PickField
             label={field.label}
-            indicator={field.required ? undefined : 'Optional'}
+            indicator={field.required || !tagOptional ? undefined : 'Optional'}
             description={field.hint}
             value={text}
             options={field.options ?? []}
@@ -292,7 +298,7 @@ export const RecordForm = ({
         ) : (
           <TextField
             label={field.label}
-            indicator={field.required ? undefined : 'Optional'}
+            indicator={field.required || !tagOptional ? undefined : 'Optional'}
             description={field.hint}
             value={text}
             onValueChange={({ value: next }) => change(next)}

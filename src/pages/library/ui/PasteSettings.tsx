@@ -54,8 +54,8 @@ type PasteSettingsProps = {
 /**
  * Lets a recipe be pasted as text and sorted into the form's fields. The text is read on the
  * device; nothing is saved until the form itself is saved, so every value can be checked first.
- * What was filled, and what needs a second look, is marked under each field by the form; this
- * lists only the lines that could not be used.
+ * The form flags under a field what needs a second look; this counts the fields filled and lists
+ * the lines that could not be used.
  * @param props the camera system and the handler that receives what the text yielded
  */
 export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettingsProps) => {
@@ -87,12 +87,7 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
 
   return (
     <>
-      <TextField
-        label="Paste a recipe"
-        indicator="Optional"
-        value={text}
-        onValueChange={({ value }) => setText(value)}
-      >
+      <TextField label="Paste a recipe" value={text} onValueChange={({ value }) => setText(value)}>
         <TextFieldTextarea placeholder={PLACEHOLDERS[system]} />
       </TextField>
       <div className={css.toolbar}>
@@ -100,10 +95,16 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
           Fill in fields
         </Button>
       </div>
-      {/* What was filled is marked under each field below. Only what could not be used is
-          listed here, and announced, because it shows up nowhere else. */}
+      {/* The fields show what was filled, and flag what to check. Here go how many, and the
+          lines that could not be used, which show up nowhere else. */}
       <div ref={resultRef} role="status" tabIndex={-1} className={css.pasteResult}>
-        {result && filled === 0 && <p className={css.pasteCount}>Nothing filled in</p>}
+        {result && (
+          <p className={css.pasteCount}>
+            {filled === 0
+              ? 'Nothing filled in'
+              : `Filled ${filled} ${filled === 1 ? 'field' : 'fields'}`}
+          </p>
+        )}
         {better && (
           <div className={css.pasteGroup}>
             <p className={css.note}>

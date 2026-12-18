@@ -10,7 +10,7 @@ const FOCUSABLE =
   '[role="slider"], input:not([type="hidden"]):not(:disabled), button:not(:disabled):not([aria-label^="Clear"])';
 
 /** A short remark under a field. */
-export type FieldNote = { text: string; tone: 'alert' | 'done' };
+export type FieldNote = { text: string; tone: 'alert' };
 
 type SettingFieldProps = {
   label: string;
@@ -34,7 +34,7 @@ type SettingFieldProps = {
 /**
  * One setting picked with a control rather than typed: its name, what it is set to (or "Not set"
  * — which is different from zero), what it was before this edit if that changed, a button that
- * clears it, the control, and remarks under it.
+ * clears it while there is something to clear, the control, and remarks under it.
  * @param props the setting's name, its value as it reads, its earlier value, the clear handler,
  *   notes and control
  */
@@ -69,9 +69,10 @@ export const SettingField = ({
           )}
           {was !== undefined && <span className={css.was}>was {was}</span>}
         </span>
+        {/* Hidden rather than removed while empty, so the row keeps its height when it appears. */}
         <Button
           variant="plain"
-          className={css.clear}
+          className={filled ? css.clear : css.clearHidden}
           disabled={!filled}
           aria-label={`Clear ${label}`}
           onClick={clear}
