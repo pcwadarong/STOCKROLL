@@ -240,6 +240,14 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     });
   });
 
+  it('when words follow a number written with a decimal comma, it must keep the number the plain way', () => {
+    expect(parseRecipeText('fujifilm', 'Highlight: -1,5 soft')).toEqual({
+      settings: { highlight: '-1.5' },
+      flags: [],
+      unread: ['soft'],
+    });
+  });
+
   it('when a number setting is given as a choice, it must hand back the whole value', () => {
     expect(parseRecipeText('fujifilm', 'Color: +1 or +2').unread).toEqual([
       'Color: +1 or +2 — not a number',

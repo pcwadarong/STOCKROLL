@@ -61,6 +61,7 @@ type PasteSettingsProps = {
  */
 export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettingsProps) => {
   const [text, setText] = useState('');
+  const [fills, setFills] = useState(0);
   const [shown, setShown] = useState<{
     parsed: ParsedRecipeText;
     system: RecipeSystem;
@@ -80,6 +81,7 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
   const fill = (into: RecipeSystem) => {
     const parsed = parseRecipeText(into, text);
     setShown({ parsed, system: into, wipes, text, better: betterSystem(into, text) });
+    setFills(count => count + 1);
     onFill(parsed);
   };
 
@@ -102,7 +104,11 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
       <div ref={resultRef} role="status" tabIndex={-1} className={css.pasteResult}>
         {result && filled === 0 && <p className={css.pasteCount}>Nothing filled in</p>}
         {filled > 0 && (
-          <VisuallyHidden>{`Filled ${filled} ${filled === 1 ? 'field' : 'fields'}`}</VisuallyHidden>
+          // Keyed by the paste, so a second paste that fills as many fields still changes the
+          // region and is announced.
+          <VisuallyHidden key={fills}>
+            {`Filled ${filled} ${filled === 1 ? 'field' : 'fields'}`}
+          </VisuallyHidden>
         )}
         {better && (
           <div className={css.pasteGroup}>

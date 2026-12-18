@@ -183,7 +183,7 @@ const misreadNumber = (value: string) => {
 // A number followed by words, as when a line runs on past a setting: "+2 ISO up to 3200". Not a
 // range or a choice ("-1 to +1", "+1 up to +2", "+1 or +2", "+1 vs +2"), which is no single value to keep.
 const NUMBER_THEN_WORDS =
-  /^([+-]?\s*\d+(?:\.\d+)?)\s+(?!(?:to|or|and|versus|vs\.?|through|thru|up\s+(?:to|through))\b)([a-z].*)$/i;
+  /^([+-]?\s*\d+(?:[.,]\d+)?)\s+(?!(?:to|or|and|versus|vs\.?|through|thru|up\s+(?:to|through))\b)([a-z].*)$/i;
 
 /**
  * Tells why a system's form could not hold a value, or nothing when it can. The form's own field
@@ -290,7 +290,8 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     // follow it. The number is kept and the words handed back.
     const cut = written.match(NUMBER_THEN_WORDS);
     const scaled = SYSTEMS[system].fields.find(item => item.key === key)?.type === 'scale';
-    const value = spec && scaled && cut ? cut[1]!.replace(/\s+/g, '') : written;
+    // Cut off, the number is written the plain way as a value on its own is: "-1,5" as "-1.5".
+    const value = spec && scaled && cut ? cut[1]!.replace(/\s+/g, '').replace(',', '.') : written;
     if (value !== written) trailing.push(cut![2]!);
     // Values of these systems are picked from the camera's menu. One the menu does not have is
     // not filled in to be corrected later: it is handed back, as written, with what is wrong.
