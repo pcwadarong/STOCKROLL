@@ -18,7 +18,9 @@ export const bar = style({
   alignItems: 'center',
   gap: vars.$dimension.x6,
   minHeight: '3.5rem',
-  paddingInline: vars.$dimension.x4,
+  // A phone on its side puts the notch at one end of the bar.
+  paddingLeft: `max(${vars.$dimension.x4}, env(safe-area-inset-left))`,
+  paddingRight: `max(${vars.$dimension.x4}, env(safe-area-inset-right))`,
   paddingTop: 'env(safe-area-inset-top)',
   background: vars.$color.bg.brandSolid,
   color: beige,
