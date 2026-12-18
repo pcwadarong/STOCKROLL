@@ -246,6 +246,14 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     ]);
   });
 
+  it('when a number setting is given as a range in words, it must hand back the whole value', () => {
+    expect(parseRecipeText('fujifilm', 'Color: +1 through +2\nShadow: -1 up to +1')).toEqual({
+      settings: {},
+      flags: [],
+      unread: ['Color: +1 through +2 — not a number', 'Shadow tone: -1 up to +1 — not a number'],
+    });
+  });
+
   it('when a refused value is followed by one the form can hold, it must fill in the later value', () => {
     expect(parseRecipeText('fujifilm', 'Shadow: +5\nShadow: +1')).toEqual({
       settings: { shadow: '+1' },
