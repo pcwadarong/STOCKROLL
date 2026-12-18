@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchSimulation, parseRecipeText } from './parse-recipe-text';
+import { betterSystem, parseRecipeText } from './parse-recipe-text';
+import { matchSimulation } from './paste-fuji';
 
 describe('parseRecipeText (Fujifilm)', () => {
   it('when a post lists a whole recipe, it must put every stated value into its field', () => {
@@ -253,8 +254,8 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     ]);
   });
 
-  it('when the system is not Fujifilm, it must fill in any number as written, as its form is free text', () => {
-    expect(parseRecipeText('ricoh', 'Saturation: +9')).toEqual({
+  it('when the system has a typed form, it must fill in any number as written', () => {
+    expect(parseRecipeText('canon', 'Saturation: +9')).toEqual({
       settings: { saturation: '+9' },
       flags: [],
       unread: [],
@@ -493,6 +494,110 @@ describe('parseRecipeText (other systems)', () => {
   });
 });
 
+describe('parseRecipeText (typed by hand, without colons)', () => {
+  const read = (text: string) => parseRecipeText('fujifilm', text);
+
+  it.each(['wb r+3 b-5', 'WB R+3 B-5', 'wb shift r+3 b-5', 'wb b-5 r+3', 'r+3 b-5', 'R+3, B-5'])(
+    'when the shift is written "%s", it must fill both axes',
+    text => {
+      expect(read(text)).toEqual({
+        settings: { wbShiftR: '+3', wbShiftB: '-5' },
+        flags: [],
+        unread: [],
+      });
+    },
+  );
+
+  it('when only one axis follows the name, it must fill that one and invent no other', () => {
+    expect(read('wb r+3').settings).toEqual({ wbShiftR: '+3' });
+  });
+
+  it('when a shift does not say which axis is which, it must be handed back, not guessed', () => {
+    expect(read('wb auto +3 -5')).toEqual({
+      settings: { whiteBalance: 'Auto' },
+      flags: [],
+      unread: ['WB shift: +3 -5 — not clear which is R and which is B'],
+    });
+  });
+
+  it('when a whole recipe is on one line, it must read every setting', () => {
+    expect(
+      read('classic neg dr400 wb auto r+3 b-5 hl-1 sh+2 color +3 nr-4 grain weak small cc strong'),
+    ).toEqual({
+      settings: {
+        simulation: 'Classic Neg.',
+        dynamicRange: 'DR400',
+        whiteBalance: 'Auto',
+        wbShiftR: '+3',
+        wbShiftB: '-5',
+        highlight: '-1',
+        shadow: '+2',
+        color: '+3',
+        noiseReduction: '-4',
+        grainStrength: 'Weak',
+        grainSize: 'Small',
+        colorChrome: 'Strong',
+      },
+      flags: [],
+      unread: [],
+    });
+  });
+
+  it('when a name is followed by its value and nothing else, it must not report the name as unread', () => {
+    expect(read('Dynamic Range: DR400').unread).toEqual([]);
+  });
+
+  it('when a temperature has no K or is named, it must be stored as a temperature', () => {
+    for (const text of ['wb 5600', 'wb 5600k', 'wb kelvin 5600', '5600K', 'WB: 5600 K'])
+      expect(read(text).settings).toEqual({ whiteBalance: '5600K' });
+  });
+
+  it('when a setting word with a number sits in prose, it must not be read', () => {
+    const prose = ['Shot 3 rolls with the shadow 2 stops under', 'My Canon R5 and an XF 23', 'r5'];
+    expect(read(prose.join('\n'))).toEqual({ settings: {}, flags: [], unread: prose });
+  });
+
+  it('when D-Range Priority is abbreviated, it must not be taken for a dynamic range', () => {
+    expect(read('dr-p auto').settings).toEqual({});
+  });
+
+  it('when rows of a table are pasted, it must read them as settings', () => {
+    expect(read('| Highlight | -1 |\n| **Shadow** | +2 |\nColor\t+3').settings).toEqual({
+      highlight: '-1',
+      shadow: '+2',
+      color: '+3',
+    });
+  });
+
+  it('when a copied recipe is named like a simulation, the stated simulation must win', () => {
+    expect(read('Velvia\nFujifilm\nFilm simulation: Classic Chrome')).toEqual({
+      settings: { simulation: 'Classic Chrome' },
+      flags: [],
+      unread: ['Fujifilm'],
+    });
+  });
+});
+
+describe('betterSystem', () => {
+  const RICOH = 'Effect: Positive Film\nSaturation: +3\nHue: -1\nHigh/Low Key: -2\nContrast: -2';
+
+  it('when a Ricoh recipe is read as Fujifilm, it must suggest Ricoh, and the other way round', () => {
+    expect(betterSystem('fujifilm', RICOH)).toBe('ricoh');
+    expect(betterSystem('ricoh', 'classic neg dr400 wb auto r+3 b-5')).toBe('fujifilm');
+  });
+
+  it('when the text fits the chosen system, or fits none, it must suggest nothing', () => {
+    expect(betterSystem('ricoh', RICOH)).toBeUndefined();
+    expect(betterSystem('fujifilm', 'Sharpness: -1\nClarity: -2')).toBeUndefined();
+    expect(betterSystem('fujifilm', 'A walk in the rain')).toBeUndefined();
+  });
+
+  it('when a line names a system, as copied recipes do, it must go by that', () => {
+    expect(betterSystem('fujifilm', 'Street\nCanon\nContrast: +1')).toBe('canon');
+    expect(betterSystem('canon', 'Street\nCanon\nContrast: +1')).toBeUndefined();
+  });
+});
+
 describe('matchSimulation', () => {
   it('when given a common spelling, it must return the name the form lists', () => {
     expect(matchSimulation('Classic Negative')).toBe('Classic Neg.');
@@ -502,5 +607,27 @@ describe('matchSimulation', () => {
 
   it('when the text names no simulation, it must return undefined', () => {
     expect(matchSimulation('Portra 400')).toBeUndefined();
+  });
+});
+
+describe('parseRecipeText (settings on one line)', () => {
+  it('when a named white balance is followed by another setting, it must keep both', () => {
+    expect(parseRecipeText('fujifilm', 'classic neg wb daylight r+3 b-5 hl-1')).toEqual({
+      settings: {
+        simulation: 'Classic Neg.',
+        wbShiftR: '+3',
+        wbShiftB: '-5',
+        whiteBalance: 'Daylight',
+        highlight: '-1',
+      },
+      flags: [],
+      unread: [],
+    });
+  });
+
+  it('when a value between two settings is not known, it must be reported', () => {
+    const { settings, unread } = parseRecipeText('fujifilm', 'classic neg wb foggy r+3 hl-1');
+    expect(settings).toEqual({ simulation: 'Classic Neg.', highlight: '-1' });
+    expect(unread).toEqual(['wb foggy r+3']);
   });
 });
