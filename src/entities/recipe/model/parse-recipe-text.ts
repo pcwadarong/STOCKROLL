@@ -133,10 +133,59 @@ const fixHead = (
   return line;
 };
 
+/** Most words a misspelled name in the middle of a line has. */
+const MID_NAME_WORDS = 3;
+
+// A word a value ends with: a number, or a shift step ("B-5", "DR400").
+const ENDS_NUMBER = /\d[%.,;]?$/;
+
+/**
+ * The colon-less case of `fixLabels` past the head of the line: "Classic Neg. Hightlight -1".
+ * A name is only looked at between two values, right after one ends and with one following, so
+ * the words of a sentence ("and the colr +2 is nice") are never taken for a setting.
+ */
+const fixMiddle = (
+  line: string,
+  byLabel: ReadonlyMap<string, Reader>,
+  firstLabel: ReadonlyMap<Reader, string>,
+  fixed: Map<string, string>,
+  valueStart: RegExp,
+  isValue: (text: string) => boolean,
+) => {
+  const words = line.split(/\s+/);
+  const endsValue = (index: number) => {
+    const last = words[index - 1]!;
+    return (
+      ENDS_NUMBER.test(last) || valueStart.test(last) || isValue(words.slice(0, index).join(' '))
+    );
+  };
+  for (let index = 1; index < words.length - 1; index++) {
+    if (!endsValue(index)) continue;
+    const most = Math.min(MID_NAME_WORDS, words.length - 1 - index);
+    for (let count = most; count > 0; count--) {
+      const name = words.slice(index, index + count).join(' ');
+      const key = squash(name);
+      if (byLabel.has(key)) break;
+      const rest = words.slice(index + count).join(' ');
+      if (!/^[a-z0-9]+$/.test(key) || valueStart.test(name) || !valueStart.test(rest)) continue;
+      const reader = closestEntry(key, byLabel);
+      if (!reader) continue;
+      const label = firstLabel.get(reader)!;
+      if (fixed.has(label)) continue;
+      fixed.set(label, name);
+      words.splice(index, count, label);
+      break;
+    }
+  }
+  return words.join(' ');
+};
+
 /**
  * Rewrites misspelled setting names in a line to the names the reader knows, so
- * "Hightlight: -1" is read as Highlight. A name is looked at when a colon follows it, or when it
- * opens the line and a value plainly follows ("Hightlight -1").
+ * "Hightlight: -1" is read as Highlight. A name is looked at when a colon follows it, when it
+ * opens the line and a value plainly follows ("Hightlight -1"), or when it stands between two
+ * values ("Classic Neg. Hightlight -1").
+ * @param isValue whether a text reads as values alone, with no name ("Classic Neg.")
  * @returns the line with known names, and which of them were rewritten from what
  */
 const fixLabels = (
@@ -144,6 +193,7 @@ const fixLabels = (
   byLabel: ReadonlyMap<string, Reader>,
   parts: ReadonlySet<string>,
   valueStart: RegExp,
+  isValue: (text: string) => boolean,
 ) => {
   const fixed = new Map<string, string>();
   const firstLabel = new Map([...byLabel].reverse().map(([label, reader]) => [reader, label]));
@@ -165,10 +215,8 @@ const fixLabels = (
     }
     return whole;
   });
-  return {
-    text: fixed.size > 0 ? text : fixHead(text, byLabel, firstLabel, fixed, valueStart),
-    fixed,
-  };
+  const headed = fixed.size > 0 ? text : fixHead(text, byLabel, firstLabel, fixed, valueStart);
+  return { text: fixMiddle(headed, byLabel, firstLabel, fixed, valueStart, isValue), fixed };
 };
 
 /**
@@ -328,6 +376,11 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     }
   };
 
+  const isValue = (part: string) => {
+    const finds = spec?.bare(part) ?? [];
+    return finds.length > 0 && finds.every(find => !find.guessed);
+  };
+
   const lines = text
     // Full-width digits, signs and colons become their plain forms.
     .normalize('NFKC')
@@ -341,7 +394,7 @@ export const parseRecipeText = (system: RecipeSystem, text: string): ParsedRecip
     refused = [];
     trailing = [];
     const row = spec ? unrow(original, byLabel) : original;
-    const { text: line, fixed } = fixLabels(row, byLabel, parts, opensValue);
+    const { text: line, fixed } = fixLabels(row, byLabel, parts, opensValue, isValue);
     const matches = [...line.matchAll(pattern)];
     const head = tidy(line.slice(0, matches[0]?.index ?? 0));
     const headFinds = head ? (spec?.bare(head) ?? []).filter(find => !find.guessed) : [];
