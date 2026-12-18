@@ -1,4 +1,4 @@
-import { closestEntry } from '@/shared/lib/closest-match';
+import { closestEntry, editDistance } from '@/shared/lib/closest-match';
 import { isPlainNumber, readOption, readScale, scaleText } from '@/shared/lib/field-value';
 
 import { FUJI_PASTE } from './paste-fuji';
@@ -136,6 +136,9 @@ const fixHead = (
 /** Most words a misspelled name in the middle of a line has. */
 const MID_NAME_WORDS = 3;
 
+// A word that only separates: "|", "·", "/".
+const SEPARATOR = /^[^a-z0-9]+$/i;
+
 // A word a value ends with: a number, or a shift step ("B-5", "DR400").
 const ENDS_NUMBER = /\d[%.,;]?$/;
 
@@ -165,12 +168,18 @@ const fixMiddle = (
     if (index >= 0) fixedAt.set(index, from);
   }
   // "Film Simulation Classic Neg. Hightlight": what ends right before may be a value of a few words.
-  const endsValue = (index: number) =>
-    ENDS_NUMBER.test(words[index - 1]!) ||
-    valueStart.test(words[index - 1]!) ||
-    Array.from({ length: Math.min(NAME_WORDS, index) }, (_, back) =>
-      words.slice(index - back - 1, index).join(' '),
-    ).some(isValue);
+  const endsValue = (at: number) => {
+    // A separator on its own ("Off | CCFXB Weak") stands between the value and the name.
+    let index = at;
+    while (index > 1 && SEPARATOR.test(words[index - 1]!)) index--;
+    return (
+      ENDS_NUMBER.test(words[index - 1]!) ||
+      valueStart.test(words[index - 1]!) ||
+      Array.from({ length: Math.min(NAME_WORDS, index) }, (_, back) =>
+        words.slice(index - back - 1, index).join(' '),
+      ).some(isValue)
+    );
+  };
   // A known name starting here is read as it is: "Color +1" is Color and its value.
   const named = (index: number) =>
     fixedAt.has(index) ||
@@ -183,21 +192,54 @@ const fixMiddle = (
     while (
       count < MID_NAME_WORDS &&
       index + count < words.length - 1 &&
+      /^[a-z]/i.test(words[index + count]!) &&
       !/\d/.test(words[index + count]!) &&
       !valueStart.test(words[index + count]!)
     )
       count++;
     return count;
   };
+  // The value after a name must end where a value can: at the end of the line, a separator, or
+  // the next setting. "Sharpen 2 stops less" goes on as a sentence, so "Sharpen" is no name.
+  const valueEnds = (at: number) => {
+    const next = words[at + 1];
+    return (
+      next === undefined ||
+      /[,;|]$/.test(words[at]!) ||
+      named(at + 1) ||
+      valueStart.test(next) ||
+      // More of the value: "Auto R+3 B-5", "Daylight 5600K".
+      /\d/.test(next) ||
+      valueStart.test(words[at + 2] ?? '')
+    );
+  };
   for (let index = 1; index < words.length - 1; index++) {
     if (named(index) || !endsValue(index)) continue;
-    for (let count = wordsOfName(index); count > 0; count--) {
-      const name = words.slice(index, index + count).join(' ');
-      const key = squash(name);
-      const rest = words.slice(index + count).join(' ');
-      if (!/^[a-z]+$/.test(key) || !valueStart.test(rest)) continue;
+    for (let longest = wordsOfName(index); longest > 0; longest--) {
+      const key = squash(words.slice(index, index + longest).join(' '));
+      const rest = words.slice(index + longest).join(' ');
+      if (!/^[a-z]+$/.test(key) || !valueStart.test(rest) || !valueEnds(index + longest)) continue;
       const reader = closestEntry(key, byLabel);
       if (!reader) continue;
+      // "Mnochromatic Color WC +2": of the words that read as that name, the ones nearest to how
+      // it is spelled, so a word of the value ("WC") is not taken into the name. On a tie the
+      // longer wins: "Clr Chrome Effect" is as near as "Clr Chrome" and the name has all three.
+      const labels = [...byLabel].filter(([, other]) => other === reader).map(([label]) => label);
+      const distance = (count: number) => {
+        const written = squash(words.slice(index, index + count).join(' '));
+        return Math.min(...labels.map(label => editDistance(written, label)));
+      };
+      const count = Array.from({ length: longest }, (_, fewer) => longest - fewer).reduce(
+        (best, fewer) =>
+          closestEntry(squash(words.slice(index, index + fewer).join(' ')), byLabel) === reader &&
+          distance(fewer) < distance(best)
+            ? fewer
+            : best,
+      );
+      // Nearer without its last words, but those words do not open a value ("WC +2"): which
+      // words are the name is not clear, so the name is left as written rather than guessed.
+      if (!valueStart.test(words.slice(index + count).join(' '))) break;
+      const name = words.slice(index, index + count).join(' ');
       words.splice(index, count, firstLabel.get(reader)!);
       for (const [at, from] of [...fixedAt]
         .filter(([at]) => at > index)

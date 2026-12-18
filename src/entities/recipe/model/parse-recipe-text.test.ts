@@ -400,6 +400,42 @@ describe('parseRecipeText (guessing at misspellings)', () => {
     });
   });
 
+  it('when a name-like word after a value starts a sentence, it must not be taken for a setting', () => {
+    const { settings, flags } = parseRecipeText(
+      'fujifilm',
+      'DR200 Sharpen 2 stops less if you like it soft',
+    );
+    expect(settings.sharpness).toBeUndefined();
+    expect(flags).toEqual([]);
+  });
+
+  it('when a misspelled name stands between separators, the separator must not be taken into it', () => {
+    expect(parseRecipeText('fujifilm', 'Grain Off | CCFXB Weak | Color -3').flags).toEqual([
+      { key: 'colorChromeFxBlue', kind: 'label', from: 'CCFXB', to: 'Weak' },
+    ]);
+  });
+
+  it('when a misspelled name is followed by more of its value, all of it must be read', () => {
+    expect(parseRecipeText('fujifilm', 'Highlight -1 Whte Balance Auto R+3 B-5').settings).toEqual({
+      highlight: '-1',
+      whiteBalance: 'Auto',
+      wbShiftR: '+3',
+      wbShiftB: '-5',
+    });
+    expect(
+      parseRecipeText('fujifilm', 'Highlight -1 Clr Chrome Effect Strong Shadow +1').flags,
+    ).toEqual([{ key: 'colorChrome', kind: 'label', from: 'Clr Chrome Effect', to: 'Strong' }]);
+  });
+
+  it('when it is unclear which words of a misspelled name are the name, nothing must be guessed', () => {
+    // "WC" belongs to the value, but the name without it is not followed by a value either.
+    expect(parseRecipeText('fujifilm', 'Acros Mnochromatic Color WC +2 MG -1')).toEqual({
+      settings: {},
+      flags: [],
+      unread: ['Acros Mnochromatic Color WC +2 MG -1'],
+    });
+  });
+
   it('when a name-like word mid-line does not follow a value, it must not be taken for a setting', () => {
     const { settings, flags } = parseRecipeText(
       'fujifilm',
