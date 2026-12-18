@@ -1,5 +1,5 @@
 import { vars } from '@seed-design/css/vars';
-import { style, styleVariants } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
 // A setting and the remarks under it stay together, closer than two settings are.
 export const root = style({ display: 'grid', gap: vars.$dimension.x2, minWidth: 0 });
@@ -53,11 +53,11 @@ export const wasLine = style({
 
 export const clear = style({ marginLeft: 'auto', flexShrink: 0 });
 
-// Colored, so the remark is not read past among the hints: red for a value that needs a second
-// look, green for one that was filled in.
+// Twelve Clear buttons on an empty form read as twelve things to do. Out of sight and out of the
+// accessibility tree until there is a value; `visibility` keeps its space so nothing shifts.
+export const clearHidden = style([clear, { visibility: 'hidden' }]);
+
+// Colored, so a value that needs a second look is not read past among the hints.
 const noteBase = { margin: 0, fontSize: vars.$fontSize.t3, fontWeight: vars.$fontWeight.medium };
 
-export const note = styleVariants({
-  alert: { ...noteBase, color: vars.$color.fg.brand },
-  done: { ...noteBase, color: vars.$color.fg.positive },
-});
+export const note = style({ ...noteBase, color: vars.$color.fg.brand });

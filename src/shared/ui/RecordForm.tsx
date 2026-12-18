@@ -48,8 +48,9 @@ type RecordFormProps = {
   values: RecordValues;
   onChange: (key: string, value: string) => void;
   /**
-   * A remark per field key, shown under that field: `alert` in red for a value that needs a
-   * second look before saving, `done` in green for one that was filled in for the user.
+   * A remark per field key: `alert` under the field in red, for a value that needs a second look
+   * before saving; `done` quietly beside the field's name, for one that was filled in for the
+   * user.
    */
   notes?: Readonly<Record<string, FieldNote>>;
   /** Controls that draw several fields together, in place of the fields' own inputs. */
@@ -59,6 +60,11 @@ type RecordFormProps = {
    * Leave out when there is nothing to compare with, such as a new recipe.
    */
   baseline?: Readonly<Record<string, string>>;
+  /**
+   * Whether fields that are not required say "Optional". Turn off for a form where every field is
+   * optional, where the tag on each one says nothing.
+   */
+  tagOptional?: boolean;
 };
 
 const textOf = (value: RecordValues[string]) =>
@@ -231,6 +237,7 @@ export const RecordForm = ({
   notes,
   controls = [],
   baseline,
+  tagOptional = true,
 }: RecordFormProps) => (
   <div className={css.root}>
     {fields.map((field, index) => {
@@ -253,7 +260,9 @@ export const RecordForm = ({
           const remark = notes?.[key];
           if (!remark) return [];
           const name = fields.find(item => item.key === key)?.label ?? key;
-          return [shared.keys.length > 1 ? { ...remark, text: `${name}: ${remark.text}` } : remark];
+          // Where a value came from is said once for the control, so it needs no name.
+          const named = shared.keys.length > 1 && remark.tone === 'alert';
+          return [named ? { ...remark, text: `${name}: ${remark.text}` } : remark];
         });
         return (
           <Fragment key={field.key}>
@@ -279,11 +288,14 @@ export const RecordForm = ({
         );
       }
 
+      // Beside the name: where the value came from, or else whether the field may stay empty.
+      const indicator =
+        note?.tone === 'done' ? note.text : field.required || !tagOptional ? undefined : 'Optional';
       const control =
         field.type === 'select' ? (
           <PickField
             label={field.label}
-            indicator={field.required ? undefined : 'Optional'}
+            indicator={indicator}
             description={field.hint}
             value={text}
             options={field.options ?? []}
@@ -292,7 +304,7 @@ export const RecordForm = ({
         ) : (
           <TextField
             label={field.label}
-            indicator={field.required ? undefined : 'Optional'}
+            indicator={indicator}
             description={field.hint}
             value={text}
             onValueChange={({ value: next }) => change(next)}
@@ -314,8 +326,8 @@ export const RecordForm = ({
             Was {earlierText(was)}
           </p>
         ),
-        note && (
-          <p key="note" className={css.note[note.tone]}>
+        note?.tone === 'alert' && (
+          <p key="note" className={css.note}>
             {note.text}
           </p>
         ),

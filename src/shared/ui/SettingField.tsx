@@ -10,6 +10,10 @@ const FOCUSABLE =
   '[role="slider"], input:not([type="hidden"]):not(:disabled), button:not(:disabled):not([aria-label^="Clear"])';
 
 /** A short remark under a field. */
+/**
+ * A short remark about a field. `alert` is a value to check before saving, shown under the field
+ * in red. `done` only says where the value came from, shown quietly beside the field's name.
+ */
 export type FieldNote = { text: string; tone: 'alert' | 'done' };
 
 type SettingFieldProps = {
@@ -34,7 +38,8 @@ type SettingFieldProps = {
 /**
  * One setting picked with a control rather than typed: its name, what it is set to (or "Not set"
  * — which is different from zero), what it was before this edit if that changed, a button that
- * clears it, the control, and remarks under it.
+ * clears it while there is something to clear, the control, and remarks: where the value came from
+ * beside the name, what to check under the control.
  * @param props the setting's name, its value as it reads, its earlier value, the clear handler,
  *   notes and control
  */
@@ -48,6 +53,9 @@ export const SettingField = ({
   children,
 }: SettingFieldProps) => {
   const labelId = useId();
+  // Several fields drawn by one control may all say where they came from; once is enough.
+  const source = notes.find(note => note.tone === 'done');
+  const alerts = notes.filter(note => note.tone === 'alert');
   const rootRef = useRef<HTMLDivElement>(null);
   const clear = () => {
     onClear();
@@ -68,10 +76,12 @@ export const SettingField = ({
             <span className={filled ? css.value : css.unset}>{filled ? shown : 'Not set'}</span>
           )}
           {was !== undefined && <span className={css.was}>was {was}</span>}
+          {source && <span className={css.was}>{source.text}</span>}
         </span>
+        {/* Hidden rather than removed while empty, so the row keeps its height when it appears. */}
         <Button
           variant="plain"
-          className={css.clear}
+          className={filled ? css.clear : css.clearHidden}
           disabled={!filled}
           aria-label={`Clear ${label}`}
           onClick={clear}
@@ -80,8 +90,8 @@ export const SettingField = ({
         </Button>
       </div>
       {children(labelId)}
-      {notes.map(note => (
-        <p key={note.text} className={css.note[note.tone]}>
+      {alerts.map(note => (
+        <p key={note.text} className={css.note}>
           {note.text}
         </p>
       ))}

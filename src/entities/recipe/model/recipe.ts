@@ -51,7 +51,6 @@ export const RECIPE_FIELDS: readonly RecordField[] = [
     type: 'select',
     required: true,
     options: SYSTEM_OPTIONS,
-    hint: 'Decides which settings the recipe has',
   },
   {
     key: 'state',
