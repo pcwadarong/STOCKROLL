@@ -116,18 +116,22 @@ const RecipeEditForm = ({
 
   const fill = ({ settings, flags }: ParsedRecipeText) => {
     setValues(prev => ({ ...prev, ...settings }));
-    // A field the paste flagged says under it what to check (a field can carry two remarks).
-    // The rest need no remark: the value is in the field, and the paste box counts them. A field
-    // filled again loses its old remark.
-    setGuessed(prev => {
-      const next = { ...prev };
-      for (const key of Object.keys(settings)) {
+    // Every field the paste filled says so: in red under it with what to check when it was
+    // flagged (a field can carry two remarks), quietly beside its name otherwise, so a paste into
+    // a half-filled form still shows which values it brought. A field filled again loses its old
+    // remark.
+    const filled = Object.fromEntries(
+      Object.keys(settings).map((key): [string, FieldNote] => {
         const remarks = flags.filter(flag => flag.key === key).map(flagText);
-        if (remarks.length > 0) next[key] = { text: remarks.join(' · '), tone: 'alert' };
-        else delete next[key];
-      }
-      return next;
-    });
+        return [
+          key,
+          remarks.length > 0
+            ? { text: remarks.join(' · '), tone: 'alert' }
+            : { text: 'Pasted', tone: 'done' },
+        ];
+      }),
+    );
+    setGuessed(prev => ({ ...prev, ...filled }));
   };
 
   const change = (key: string, value: string) => {

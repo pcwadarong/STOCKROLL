@@ -48,8 +48,9 @@ type RecordFormProps = {
   values: RecordValues;
   onChange: (key: string, value: string) => void;
   /**
-   * A remark per field key, shown under that field in red: a value that needs a second look
-   * before saving.
+   * A remark per field key: `alert` under the field in red, for a value that needs a second look
+   * before saving; `done` quietly beside the field's name, for one that was filled in for the
+   * user.
    */
   notes?: Readonly<Record<string, FieldNote>>;
   /** Controls that draw several fields together, in place of the fields' own inputs. */
@@ -259,7 +260,9 @@ export const RecordForm = ({
           const remark = notes?.[key];
           if (!remark) return [];
           const name = fields.find(item => item.key === key)?.label ?? key;
-          return [shared.keys.length > 1 ? { ...remark, text: `${name}: ${remark.text}` } : remark];
+          // Where a value came from is said once for the control, so it needs no name.
+          const named = shared.keys.length > 1 && remark.tone === 'alert';
+          return [named ? { ...remark, text: `${name}: ${remark.text}` } : remark];
         });
         return (
           <Fragment key={field.key}>
@@ -285,11 +288,14 @@ export const RecordForm = ({
         );
       }
 
+      // Beside the name: where the value came from, or else whether the field may stay empty.
+      const indicator =
+        note?.tone === 'done' ? note.text : field.required || !tagOptional ? undefined : 'Optional';
       const control =
         field.type === 'select' ? (
           <PickField
             label={field.label}
-            indicator={field.required || !tagOptional ? undefined : 'Optional'}
+            indicator={indicator}
             description={field.hint}
             value={text}
             options={field.options ?? []}
@@ -298,7 +304,7 @@ export const RecordForm = ({
         ) : (
           <TextField
             label={field.label}
-            indicator={field.required || !tagOptional ? undefined : 'Optional'}
+            indicator={indicator}
             description={field.hint}
             value={text}
             onValueChange={({ value: next }) => change(next)}
@@ -320,8 +326,8 @@ export const RecordForm = ({
             Was {earlierText(was)}
           </p>
         ),
-        note && (
-          <p key="note" className={css.note[note.tone]}>
+        note?.tone === 'alert' && (
+          <p key="note" className={css.note}>
             {note.text}
           </p>
         ),

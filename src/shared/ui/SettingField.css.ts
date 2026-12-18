@@ -1,5 +1,5 @@
 import { vars } from '@seed-design/css/vars';
-import { style, styleVariants } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
 // A setting and the remarks under it stay together, closer than two settings are.
 export const root = style({ display: 'grid', gap: vars.$dimension.x2, minWidth: 0 });
@@ -60,6 +60,4 @@ export const clearHidden = style([clear, { visibility: 'hidden' }]);
 // Colored, so a value that needs a second look is not read past among the hints.
 const noteBase = { margin: 0, fontSize: vars.$fontSize.t3, fontWeight: vars.$fontWeight.medium };
 
-export const note = styleVariants({
-  alert: { ...noteBase, color: vars.$color.fg.brand },
-});
+export const note = style({ ...noteBase, color: vars.$color.fg.brand });
