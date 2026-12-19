@@ -87,37 +87,38 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
     setShown({ parsed, system: into, wipes, text, better: betterSystem(into, text) });
     setFills(count => count + 1);
     setPhotoNote('');
+    turn.current += 1;
     onFill(parsed, 'text');
   };
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [photoNote, setPhotoNote] = useState('');
-  // Reading takes a moment. If the form was started over meanwhile, the settings belong to fields
-  // that are no longer there.
-  const form = `${system}:${wipes}`;
-  const formRef = useRef(form);
-  useEffect(() => {
-    formRef.current = form;
-    return () => {
-      formRef.current = '';
-    };
-  }, [form]);
+  // Reading takes a moment, and what was done meanwhile is newer: pasted text was filled in, or the
+  // form was started over. Either moves this on, and a reading begun before that is dropped.
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current += 1;
+    },
+    [system, wipes],
+  );
 
   const fillFromPhoto = async (file: File) => {
+    const started = turn.current;
     setReading(true);
     setPhotoNote('');
     setShown(null);
     const parsed = await readRecipePhoto(file).catch(() => undefined);
     setReading(false);
-    if (formRef.current !== form) return;
+    if (turn.current !== started) return;
     if (!parsed)
       return setPhotoNote(
         'No Fujifilm settings in this photo. Pick the JPEG as the camera saved it; edited copies often lose them.',
       );
     setShown({ parsed, system, wipes, text, better: undefined });
     setFills(count => count + 1);
-    // With nothing to put in, what the form holds is left alone.
+    // With nothing to put in, what the form holds is left alone: emptying it would only lose work.
     if (Object.keys(parsed.settings).length > 0) onFill(parsed, 'photo');
   };
 
