@@ -19,7 +19,7 @@ const CONTACT =
 
 const PRIVACY: LegalDocument = {
   title: 'Privacy Policy',
-  updated: 'December 18, 2026',
+  updated: 'December 20, 2026',
   other: { to: '/terms', label: 'Terms of Service' },
   sections: [
     {
@@ -43,7 +43,7 @@ const PRIVACY: LegalDocument = {
     {
       heading: 'What we do not collect',
       body: [
-        'The photos you open in the frame editor, their thumbnails and their location data (GPS) never reach our servers. Exported images are re-encoded on your device and carry no original metadata.',
+        'The photos you open in the frame editor or read a recipe from, their thumbnails and their location data (GPS) never reach our servers. Exported images are re-encoded on your device and carry no original metadata.',
         'Location data is never collected, including from a recipe example photo: its metadata is removed before upload.',
         'We do not show ads, use advertising trackers or follow you across other sites.',
       ],

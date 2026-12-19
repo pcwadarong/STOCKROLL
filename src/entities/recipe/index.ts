@@ -1,5 +1,6 @@
 export { recipePhotoUrl, removeRecipePhoto, uploadRecipePhoto } from './api/recipe-photo';
 export { drawRecipeCard, drawRecipeCardOpening, type OpenedPhoto } from './lib/draw-recipe-card';
+export { readRecipePhoto } from './lib/read-recipe-photo';
 export {
   CARD_ALIGNS,
   CARD_AUTO_RATIO,
@@ -32,6 +33,7 @@ export {
   shiftSummary,
   WB_SHIFT,
 } from './model/fuji-controls';
+export { FUJI_PHOTO_FIELDS } from './model/fuji-maker-note';
 export {
   betterSystem,
   type ParsedRecipeText,

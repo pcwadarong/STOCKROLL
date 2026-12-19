@@ -1,11 +1,12 @@
 import { VisuallyHidden } from '@seed-design/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   betterSystem,
   type ParsedRecipeText,
   parseRecipeText,
   type PasteFlag,
+  readRecipePhoto,
   type RecipeSystem,
   SYSTEMS,
 } from '@/entities/recipe';
@@ -32,6 +33,9 @@ const PLACEHOLDERS: Partial<Record<RecipeSystem, string>> = {
   ricoh: 'positive film wb auto a2 g1\nSaturation: +1  Contrast (highlight): -2',
 };
 
+/** Where filled-in settings came from: typed or pasted text, or a photo's own record. */
+export type FillSource = 'text' | 'photo';
+
 type PasteSettingsProps = {
   /** System whose fields the text is read into. */
   system: RecipeSystem;
@@ -42,9 +46,9 @@ type PasteSettingsProps = {
   wipes: number;
   /**
    * Receives what the text yielded: the settings found (fields it does not mention are not
-   * included) and what to check among them.
+   * included), what to check among them, and where they came from.
    */
-  onFill: (parsed: ParsedRecipeText) => void;
+  onFill: (parsed: ParsedRecipeText, source: FillSource) => void;
   /**
    * Switches the recipe to another system. Left out when the system is fixed, in which case a
    * text written for another one is only pointed out.
@@ -53,10 +57,10 @@ type PasteSettingsProps = {
 };
 
 /**
- * Lets a recipe be pasted as text and sorted into the form's fields. The text is read on the
- * device; nothing is saved until the form itself is saved, so every value can be checked first.
- * What was filled, and what needs a second look, is marked at each field by the form; this lists
- * only the lines that could not be used.
+ * Lets a recipe be pasted as text, or read from a Fujifilm photo, and sorted into the form's
+ * fields. Both are read on the device and the photo goes nowhere; nothing is saved until the form
+ * itself is saved, so every value can be checked first. What was filled, and what needs a second
+ * look, is marked at each field by the form; this lists only what could not be used.
  * @param props the camera system and the handler that receives what the text yielded
  */
 export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettingsProps) => {
@@ -82,7 +86,40 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
     const parsed = parseRecipeText(into, text);
     setShown({ parsed, system: into, wipes, text, better: betterSystem(into, text) });
     setFills(count => count + 1);
-    onFill(parsed);
+    setPhotoNote('');
+    turn.current += 1;
+    onFill(parsed, 'text');
+  };
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const [photoNote, setPhotoNote] = useState('');
+  // Reading takes a moment, and what was done meanwhile is newer: pasted text was filled in, or the
+  // form was started over. Either moves this on, and a reading begun before that is dropped.
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current += 1;
+    },
+    [system, wipes],
+  );
+
+  const fillFromPhoto = async (file: File) => {
+    const started = turn.current;
+    setReading(true);
+    setPhotoNote('');
+    setShown(null);
+    const parsed = await readRecipePhoto(file).catch(() => undefined);
+    setReading(false);
+    if (turn.current !== started) return;
+    if (!parsed)
+      return setPhotoNote(
+        'No Fujifilm settings in this photo. Pick the JPEG as the camera saved it; edited copies often lose them.',
+      );
+    setShown({ parsed, system, wipes, text, better: undefined });
+    setFills(count => count + 1);
+    // With nothing to put in, what the form holds is left alone: emptying it would only lose work.
+    if (Object.keys(parsed.settings).length > 0) onFill(parsed, 'photo');
   };
 
   const resultRef = useRef<HTMLDivElement>(null);
@@ -97,11 +134,32 @@ export const PasteSettings = ({ system, wipes, onFill, onSystem }: PasteSettings
         <Button size="small" disabled={!text.trim()} onClick={() => fill(system)}>
           Fill in fields
         </Button>
+        {/* Only Fujifilm's record of the settings can be read. */}
+        {system === 'fujifilm' && (
+          <>
+            <input
+              ref={inputRef}
+              className={css.hiddenInput}
+              type="file"
+              accept="image/*"
+              tabIndex={-1}
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void fillFromPhoto(file);
+              }}
+            />
+            <Button size="small" loading={reading} onClick={() => inputRef.current?.click()}>
+              Read from a photo
+            </Button>
+          </>
+        )}
       </div>
       {/* What was filled is marked at each field below. Only what could not be used is listed
           here, because it shows up nowhere else. The count is for screen readers only: the
           field marks are not announced, so without it a paste that worked says nothing. */}
       <div ref={resultRef} role="status" tabIndex={-1} className={css.pasteResult}>
+        {photoNote && system === 'fujifilm' && <p className={css.note}>{photoNote}</p>}
         {result && filled === 0 && <p className={css.pasteCount}>Nothing filled in</p>}
         {filled > 0 && (
           // Keyed by the paste, so a second paste that fills as many fields still changes the
