@@ -86,6 +86,11 @@ describe('parseFujiMakerNote', () => {
     expect(settings).toEqual({ highlight: '+1.5', shadow: '+2' });
   });
 
+  it('when the clarity is not zero, it must read it from thousandths with its sign', () => {
+    expect(read([0x100f, 'i', 2000]).settings).toEqual({ clarity: '+2' });
+    expect(read([0x100f, 'i', -5000]).settings).toEqual({ clarity: '-5' });
+  });
+
   it('when the white balance is a color temperature, it must give the kelvin', () => {
     const { settings } = read([0x1002, 'H', 0xff0], [0x1005, 'H', 5600]);
     expect(settings).toEqual({ whiteBalance: '5600K' });
