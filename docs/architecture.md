@@ -159,7 +159,9 @@
 
 > **EXIF는 파일 전체를 읽어서 파싱한다.** Blob을 그대로 넘기면 exifr가 앞부분만 읽는데, Lightroom 보정본은 EXIF가 그 범위 밖에 있어 **에러 없이 빈 결과**가 나온다(`entities/photo/lib/read-exif.ts`).
 
-후지 MakerNotes 파서는 아직 없다. `exifr`는 MakerNote를 원시 바이트로만 주므로 후지 IFD를 직접 읽어야 한다.
+`exifr`는 MakerNote를 원시 바이트로만 주므로 후지 IFD는 직접 읽는다(`entities/recipe/model/fuji-maker-note.ts`). 지금은 레시피 폼의 `Read from a photo`에서만 쓰고, 프레임 편집기의 시뮬레이션은 여전히 수동 입력이다.
+
+코드 표는 [ExifTool](https://exiftool.org/TagNames/FujiFilm.html)을 따른다. X-T50(펌웨어 1.32) JPEG 5장으로 확인했고, 그중 한 장은 찍을 때 쓴 레시피와 값이 모두 같았다(2026-12-20). **실제 파일로 못 본 값**: 플러스 톤, 색온도(K), 0이 아닌 Clarity, D-Range Priority, 색을 입힌 흑백.
 
 ## 5. 데이터 모델 (D1)
 
@@ -280,7 +282,7 @@ recipes.photo_path = '{recipe_id}/{버전}'   → <img src="/api/recipe-photos/{
 
 1. 브랜드로 묶기 — 브랜드를 어디서 가져올지(직접 입력 칸 / 이름에서 추출)가 정해져야 시작한다. 이름 첫 단어로 뽑으면 "mju II"처럼 브랜드 없이 적은 이름이 틀리게 묶인다
 2. Gear·Recipes 화면의 폰 하단 띠 — 편집기와 같은 고정 틀(`widgets/page-shell`)이다. 편집기를 실기기에서 확인한 뒤 같은 방식으로 바꿀지 정한다
-3. 후지 MakerNotes 파서 — 원본 JPEG에서 시뮬레이션 자동 인식
+3. 프레임 편집기에서 시뮬레이션 자동 인식 — 파서는 있다(`fuji-maker-note`). 보정본에는 기록이 없어 원본을 함께 고르는 흐름부터 정해야 한다
 4. 촬영 기록 + Drive/Instagram 링크 연결 (`rolls`, `shots` 테이블은 있고 화면이 없다)
 5. 일괄 저장을 zip 한 파일로 — 여러 파일 다운로드 허용 창을 피할 수 있다. 의존성과 메모리 사용이 늘어 보류했다
 
