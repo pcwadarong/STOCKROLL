@@ -126,8 +126,8 @@ export const RecipeListPage = () => {
 
           {list.status === 'ready' && registered === 0 && (
             <EmptyState title="No recipe registered">
-              Start a new recipe for any camera, or paste one as text. Your recipes are visible only
-              to you.
+              Start a new recipe for any camera, paste one as text, or read one from a Fujifilm
+              photo. Your recipes are visible only to you.
             </EmptyState>
           )}
 

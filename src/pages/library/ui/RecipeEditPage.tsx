@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   blankSettings,
   DETAIL_FIELDS,
+  FUJI_PHOTO_FIELDS,
   hasSettings,
   type ParsedRecipeText,
   type Recipe,
@@ -40,7 +41,7 @@ import {
 import { useRecipeLibrary } from '../model/use-recipe-library';
 
 import { FUJI_CONTROLS } from './FujiControls';
-import { flagText, PasteSettings } from './PasteSettings';
+import { type FillSource, flagText, PasteSettings } from './PasteSettings';
 import { RICOH_CONTROLS } from './RicohControls';
 
 import * as css from './LibraryPage.css';
@@ -102,7 +103,8 @@ const RecipeEditForm = ({
     note: recipe?.note ?? '',
     ...initial,
   });
-  // Fields filled from pasted text, with the remark to show under each until it is edited.
+  // Fields filled from pasted text or a photo, with the remark to show under each until it is
+  // edited.
   const [guessed, setGuessed] = useState<Record<string, FieldNote>>({});
   // Counts the times the settings were replaced wholesale, which makes a shown paste result stale.
   const [wipes, setWipes] = useState(0);
@@ -114,9 +116,16 @@ const RecipeEditForm = ({
   const editsDetails = mode === 'new' || mode === 'details';
   const editsSettings = mode !== 'details';
 
-  const fill = ({ settings, flags }: ParsedRecipeText) => {
-    setValues(prev => ({ ...prev, ...settings }));
-    // Every field the paste filled says so: in red under it with what to check when it was
+  const fill = ({ settings, flags }: ParsedRecipeText, from: FillSource) => {
+    // Text may give part of a recipe, so it adds to the form. A photo holds the whole look: what
+    // it does not record is emptied rather than left over from before.
+    const emptied = from === 'photo' ? FUJI_PHOTO_FIELDS : [];
+    setValues(prev => ({
+      ...prev,
+      ...Object.fromEntries(emptied.map(key => [key, ''])),
+      ...settings,
+    }));
+    // Every field that was filled says so: in red under it with what to check when it was
     // flagged (a field can carry two remarks), quietly beside its name otherwise, so a paste into
     // a half-filled form still shows which values it brought. A field filled again loses its old
     // remark.
@@ -127,11 +136,14 @@ const RecipeEditForm = ({
           key,
           remarks.length > 0
             ? { text: remarks.join(' · '), tone: 'alert' }
-            : { text: 'Pasted', tone: 'done' },
+            : { text: from === 'photo' ? 'From photo' : 'Pasted', tone: 'done' },
         ];
       }),
     );
-    setGuessed(prev => ({ ...prev, ...filled }));
+    setGuessed(prev => ({
+      ...Object.fromEntries(Object.entries(prev).filter(([key]) => !emptied.includes(key))),
+      ...filled,
+    }));
   };
 
   const change = (key: string, value: string) => {
