@@ -1,0 +1,77 @@
+import { vars } from '@seed-design/css/vars';
+import { style } from '@vanilla-extract/css';
+
+import { labelText } from '@/shared/ui/label.css';
+
+// The profile drawn at the width it will be read at, scrolling inside its own frame.
+export const screen = style({
+  width: '100%',
+  height: '100%',
+  overflowY: 'auto',
+  overscrollBehavior: 'contain',
+  border: `1px solid ${vars.$color.stroke.neutralWeak}`,
+  borderRadius: vars.$radius.r2,
+});
+
+export const phone = style({ maxWidth: '24rem' });
+
+export const note = style({ margin: 0, color: vars.$color.fg.neutralSubtle });
+
+// Example photos to open the profile with, in a row that wraps.
+export const covers = style({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(3.5rem, 1fr))',
+  gap: vars.$dimension.x2,
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+});
+
+export const cover = style({
+  display: 'block',
+  width: '100%',
+  padding: 0,
+  border: `1px solid ${vars.$color.stroke.neutralWeak}`,
+  borderRadius: vars.$radius.r1,
+  background: 'none',
+  cursor: 'pointer',
+  overflow: 'hidden',
+  selectors: {
+    '&[aria-pressed="true"]': {
+      outline: `2px solid ${vars.$color.fg.positive}`,
+      outlineOffset: vars.$dimension.x0_5,
+    },
+  },
+});
+
+export const coverImage = style({
+  display: 'block',
+  width: '100%',
+  aspectRatio: '1',
+  objectFit: 'cover',
+});
+
+// One recipe per row: its name, then moving it and what it shows.
+export const recipes = style({ display: 'grid', margin: 0, padding: 0, listStyle: 'none' });
+
+export const recipe = style({
+  display: 'grid',
+  gap: vars.$dimension.x2,
+  paddingBlock: vars.$dimension.x3,
+  borderBottom: `1px solid ${vars.$color.stroke.neutralSubtle}`,
+});
+
+export const recipeHead = style({
+  display: 'flex',
+  alignItems: 'baseline',
+  gap: vars.$dimension.x2,
+  minWidth: 0,
+});
+
+export const recipeNumber = style([labelText, { color: vars.$color.fg.brand }]);
+
+export const recipeName = style({ fontWeight: vars.$fontWeight.bold, overflowWrap: 'anywhere' });
+
+export const recipeLook = style([labelText, { color: vars.$color.fg.neutralSubtle }]);
+
+export const recipeTools = style({ display: 'flex', flexWrap: 'wrap', gap: vars.$dimension.x2 });
