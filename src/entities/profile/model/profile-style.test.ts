@@ -50,6 +50,12 @@ describe('parseProfileStyle', () => {
     expect(parsed.intro).toHaveLength(PROFILE_LIMITS.intro);
   });
 
+  it('when text at its limit ends in an emoji, it must keep the emoji whole', () => {
+    const name = `${'a'.repeat(PROFILE_LIMITS.name - 1)}📷`;
+    expect(parseProfileStyle({ name }).name).toBe(name);
+    expect(parseProfileStyle({ name: `${name}b` }).name).toBe(name);
+  });
+
   it('when a list of ids holds repeats or non-text, it must keep each id once', () => {
     expect(parseProfileStyle({ order: ['a', 'a', 2, '', 'b'] }).order).toEqual(['a', 'b']);
   });

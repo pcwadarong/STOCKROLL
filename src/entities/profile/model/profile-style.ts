@@ -123,8 +123,16 @@ const oneOf = <T extends string>(
   value: unknown,
   fallback: T,
 ): T => options.find(option => option.value === value)?.value ?? fallback;
-const textOf = (value: unknown, limit: number) =>
-  typeof value === 'string' ? value.slice(0, limit) : '';
+// Counts characters the way the text fields do, so an emoji is one and is never cut in half.
+const textOf = (value: unknown, limit: number) => {
+  if (typeof value !== 'string') return '';
+  if (value.length <= limit) return value;
+  const characters = [...new Intl.Segmenter().segment(value)];
+  return characters
+    .slice(0, limit)
+    .map(({ segment }) => segment)
+    .join('');
+};
 const idsOf = (value: unknown) =>
   Array.isArray(value)
     ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id !== ''))]
