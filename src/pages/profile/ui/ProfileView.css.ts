@@ -11,7 +11,7 @@ export const accentColor = createVar();
 
 // Space between photos, and between the parts of the page.
 const gap = createVar();
-// Side margin of the page, which a full-width photo reaches past.
+// Side margin of the page.
 const edge = createVar();
 const section = createVar();
 // Size of the middle and closing lines, as a share of their base size.
@@ -34,12 +34,20 @@ export const root = style({
   flexDirection: 'column',
   gap: section,
   minHeight: '100%',
-  // On a wide screen the content keeps a readable width in the middle; the color runs edge to edge.
-  paddingInline: `max(${edge}, calc((100% - ${MAX_WIDTH}) / 2))`,
   paddingBottom: vars.$dimension.x12,
   background: pageColor,
   color: inkColor,
   overflowWrap: 'anywhere',
+});
+
+// Everything but the cover. On a wide screen it keeps a readable width in the middle, while the
+// page color and the cover, which sit outside it, run edge to edge.
+export const content = style({
+  containerType: 'inline-size',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: section,
+  paddingInline: `max(${edge}, calc((100% - ${MAX_WIDTH}) / 2))`,
 });
 
 export const spacing = styleVariants({
@@ -95,8 +103,6 @@ export const cover = style({
   position: 'relative',
   display: 'grid',
   alignItems: 'end',
-  // `cqi` is the whole profile's width here, where `%` would be the content column's.
-  marginInline: `calc(max(${edge}, calc((100cqi - ${MAX_WIDTH}) / 2)) * -1)`,
   aspectRatio: '4 / 5',
   maxHeight: '88svh',
   overflow: 'hidden',
@@ -118,15 +124,19 @@ export const coverText = style({
   gap: vars.$dimension.x2,
   padding: vars.$dimension.x5,
   paddingTop: vars.$dimension.x16,
-  // Light text over the photo whatever the page color is.
+  // Light text over the photo whatever the page and accent colors are, the link included.
+  vars: {
+    [accentColor]: vars.$color.fg.neutralInverted,
+    [inkColor]: vars.$color.fg.neutralInverted,
+  },
   color: vars.$color.fg.neutralInverted,
   background: `linear-gradient(to top, ${scrim(62)}, ${scrim(0)})`,
 });
 
 // Smaller than on paper: over a photo the name only labels it.
 export const coverName = style({
-  vars: { [accentColor]: 'currentColor' },
-  fontSize: 'clamp(2.25rem, 12cqi, 6rem)',
+  // The cover spans the page, so its side margins come off to size the name to the content's width.
+  fontSize: `clamp(2.25rem, calc((100cqi - 2 * ${edge}) * 0.12), 6rem)`,
 });
 
 export const coverIntro = style({ margin: 0, maxWidth: '34rem', lineHeight: 1.45 });

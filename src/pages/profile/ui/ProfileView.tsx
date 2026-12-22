@@ -261,8 +261,8 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
   );
 
   return (
-    <div ref={ref} className={`${css.root} ${css.spacing[style.spacing]}`} style={rootStyle}>
-      {coverRecipe ? (
+    <div className={`${css.root} ${css.spacing[style.spacing]}`} style={rootStyle}>
+      {coverRecipe && (
         <header className={css.cover}>
           <img className={css.coverImage} src={coverRecipe.photoUrl} alt="" />
           <div className={css.coverText}>
@@ -271,45 +271,49 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
             {instagram}
           </div>
         </header>
-      ) : (
-        <header className={css.head}>
-          <h1 className={css.name[style.nameType]}>{name}</h1>
-          {style.intro && <p className={css.intro}>{style.intro}</p>}
-          {instagram}
-        </header>
       )}
 
-      {visible.length > 0 ? (
-        <nav className={css.menu} aria-label="Recipes">
-          {!picked && <h2 className={css.menuTitle}>Recipes</h2>}
-          {menu}
-        </nav>
-      ) : (
-        <p className={css.empty}>No recipes on the profile yet.</p>
-      )}
+      <div ref={ref} className={css.content}>
+        {!coverRecipe && (
+          <header className={css.head}>
+            <h1 className={css.name[style.nameType]}>{name}</h1>
+            {style.intro && <p className={css.intro}>{style.intro}</p>}
+            {instagram}
+          </header>
+        )}
 
-      {picked && ownPhotos.length > 0 && (
-        <section className={css.wall} aria-label={`Shot with ${picked.name}`} key={picked.id}>
-          <Blocks blocks={wallBlocks(ownPhotos, columns)} columns={columns} onRatio={onRatio} />
-        </section>
-      )}
+        {visible.length > 0 ? (
+          <nav className={css.menu} aria-label="Recipes">
+            {!picked && <h2 className={css.menuTitle}>Recipes</h2>}
+            {menu}
+          </nav>
+        ) : (
+          <p className={css.empty}>No recipes on the profile yet.</p>
+        )}
 
-      {before.length > 0 && (
-        <section className={css.wall} aria-label="Photos">
-          <Blocks blocks={wallBlocks(before, columns)} columns={columns} onRatio={onRatio} />
-        </section>
-      )}
+        {picked && ownPhotos.length > 0 && (
+          <section className={css.wall} aria-label={`Shot with ${picked.name}`} key={picked.id}>
+            <Blocks blocks={wallBlocks(ownPhotos, columns)} columns={columns} onRatio={onRatio} />
+          </section>
+        )}
 
-      {!picked && style.middle.trim() && <p className={lineClass}>{style.middle}</p>}
+        {before.length > 0 && (
+          <section className={css.wall} aria-label="Photos">
+            <Blocks blocks={wallBlocks(before, columns)} columns={columns} onRatio={onRatio} />
+          </section>
+        )}
 
-      {after.length > 0 && (
-        <section className={css.wall} aria-label={picked ? 'Other photos' : 'More photos'}>
-          {picked && <h2 className={css.wallTitle}>Other photos</h2>}
-          <Blocks blocks={wallBlocks(after, columns)} columns={columns} onRatio={onRatio} />
-        </section>
-      )}
+        {!picked && style.middle.trim() && <p className={lineClass}>{style.middle}</p>}
 
-      {style.closing.trim() && <p className={`${lineClass} ${css.closing}`}>{style.closing}</p>}
+        {after.length > 0 && (
+          <section className={css.wall} aria-label={picked ? 'Other photos' : 'More photos'}>
+            {picked && <h2 className={css.wallTitle}>Other photos</h2>}
+            <Blocks blocks={wallBlocks(after, columns)} columns={columns} onRatio={onRatio} />
+          </section>
+        )}
+
+        {style.closing.trim() && <p className={`${lineClass} ${css.closing}`}>{style.closing}</p>}
+      </div>
     </div>
   );
 };
