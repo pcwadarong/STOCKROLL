@@ -154,8 +154,11 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
 
   const ownPhotos = picked?.photoUrl ? [toItem(picked)] : [];
   const others = withPhoto.filter(recipe => recipe.id !== picked?.id).map(toItem);
-  const before = picked ? [] : others.slice(0, PHOTOS_BEFORE_LINE);
-  const after = picked ? others : others.slice(PHOTOS_BEFORE_LINE);
+  // Only a middle line parts the wall: each part starts its columns over, which would leave a gap
+  // with nothing in it.
+  const split = style.middle.trim() ? PHOTOS_BEFORE_LINE : others.length;
+  const before = picked ? [] : others.slice(0, split);
+  const after = picked ? others : others.slice(split);
 
   const lineClass = css.line[style.lineType];
   const shared = picked && style.shownSettings.includes(picked.id) && picked.lines.length > 0;
