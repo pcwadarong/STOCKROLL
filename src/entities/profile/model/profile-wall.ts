@@ -23,7 +23,7 @@ const intoColumns = <T extends WallPhoto>(photos: readonly T[], count: number) =
   photos.forEach(photo => {
     const shortest = heights.indexOf(Math.min(...heights));
     columns[shortest]!.push(photo);
-    heights[shortest]! += 1 / Math.max(photo.ratio, 0.1);
+    heights[shortest]! += 1 / (photo.ratio > 0 ? photo.ratio : UNKNOWN_RATIO);
   });
   return columns;
 };

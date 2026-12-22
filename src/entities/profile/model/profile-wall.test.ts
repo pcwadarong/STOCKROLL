@@ -27,6 +27,11 @@ describe('wallBlocks', () => {
     expect(ids(blocks)).toEqual(['a|bcd']);
   });
 
+  it('when photos are very tall, it must still tell which column is shorter', () => {
+    const blocks = wallBlocks([photo('a', 0.05), photo('b', 0.1), photo('c')], 2);
+    expect(ids(blocks)).toEqual(['a|bc']);
+  });
+
   it('when a panorama comes before two rows are filled, it must wait until they are', () => {
     const blocks = wallBlocks(
       [photo('a'), photo('p', 3), photo('b'), photo('c'), photo('d'), photo('e')],
