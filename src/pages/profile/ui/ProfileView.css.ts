@@ -22,6 +22,9 @@ const WIDE = '(min-width: 40rem)';
 // Widest the content gets on a large screen.
 const MAX_WIDTH = '72rem';
 
+// Where the content starts and ends: the side margin, or more once the content is at its widest.
+const contentInset = `max(${edge}, calc((100% - ${MAX_WIDTH}) / 2))`;
+
 const faint = (share: number) => `color-mix(in srgb, ${inkColor} ${share}%, transparent)`;
 // The dark wash under text set over a photo, darker toward the bottom where the text sits.
 const scrim = (share: number) =>
@@ -47,7 +50,7 @@ export const content = style({
   display: 'flex',
   flexDirection: 'column',
   gap: section,
-  paddingInline: `max(${edge}, calc((100% - ${MAX_WIDTH}) / 2))`,
+  paddingInline: contentInset,
 });
 
 export const spacing = styleVariants({
@@ -122,8 +125,10 @@ export const coverText = style({
   position: 'relative',
   display: 'grid',
   gap: vars.$dimension.x2,
-  padding: vars.$dimension.x5,
   paddingTop: vars.$dimension.x16,
+  paddingBottom: vars.$dimension.x5,
+  // The photo runs edge to edge; the words on it start where the content below does.
+  paddingInline: contentInset,
   // Light text over the photo whatever the page and accent colors are, the link included.
   vars: {
     [accentColor]: vars.$color.fg.neutralInverted,
