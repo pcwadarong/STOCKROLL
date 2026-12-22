@@ -20,6 +20,13 @@ export const bar = style({
 
 export const note = style([labelText, { margin: 0, color: vars.$color.fg.neutralSubtle }]);
 
+// Keeps the notice in line with the bar above it. Takes no room when there is no notice.
+export const notice = style({
+  paddingInline: `max(${vars.$dimension.x4}, env(safe-area-inset-left))`,
+  // The notice has a rule of its own on top, which would double the bar's if they touched.
+  selectors: { '&:not(:empty)': { paddingBlock: vars.$dimension.x4 } },
+});
+
 export const main = style({
   flex: 1,
   display: 'flex',

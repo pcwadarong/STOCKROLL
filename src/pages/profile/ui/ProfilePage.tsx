@@ -1,4 +1,4 @@
-import { RecordsGate } from '@/features/auth';
+import { GuestNotice, RecordsGate } from '@/features/auth';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Panel } from '@/shared/ui/Panel';
@@ -30,6 +30,9 @@ export const ProfilePage = () => {
           </Button>
         </div>
         <RecordsGate what="recipes">
+          <div className={css.notice}>
+            <GuestNotice />
+          </div>
           {ready ? (
             <ProfileView style={style} recipes={recipes} fallbackName={NAME_PLACEHOLDER} />
           ) : (
