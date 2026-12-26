@@ -64,9 +64,9 @@ export const copyRecipeText = (recipe: Recipe, settings: RecipeSettings) =>
   navigator.clipboard.writeText(formatRecipeText(recipe.name, systemOf(recipe), settings));
 
 /**
- * Loads a recipe's example photo for drawing on a canvas. The caller closes the
+ * Loads one of a recipe's example photos for drawing on a canvas. The caller closes the
  * bitmap when it is done with it.
- * @param path the recipe's `photoPath`
+ * @param path an entry of the recipe's `photoPaths`
  * @returns the decoded photo, or undefined when the recipe has none
  * @throws when the photo cannot be loaded
  */

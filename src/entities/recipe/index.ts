@@ -1,4 +1,11 @@
-export { recipePhotoUrl, removeRecipePhoto, uploadRecipePhoto } from './api/recipe-photo';
+export {
+  moveRecipePhotos,
+  RECIPE_PHOTO_LIMIT,
+  recipeCoverUrl,
+  recipePhotoUrl,
+  removeRecipePhoto,
+  uploadRecipePhoto,
+} from './api/recipe-photo';
 export { drawRecipeCard, drawRecipeCardOpening, type OpenedPhoto } from './lib/draw-recipe-card';
 export { readRecipePhoto } from './lib/read-recipe-photo';
 export {

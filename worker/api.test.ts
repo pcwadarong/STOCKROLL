@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery } from 'wrangler';
@@ -120,6 +120,11 @@ const SAMPLES: Record<string, (recipeId: string) => Record<string, unknown>> = {
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const AS_JPEG = { 'Content-Type': 'image/jpeg' };
 
+const migrate = async (file: string) => {
+  const migration = readFileSync(`worker/migrations/${file}`, 'utf8');
+  await env.DB!.batch(unstable_splitSqlQuery(migration).map(sql => env.DB!.prepare(sql)));
+};
+
 beforeAll(async () => {
   platform = await getPlatformProxy<Env>({ persist: false, envFiles: [] });
   env = {
@@ -128,10 +133,21 @@ beforeAll(async () => {
     GOOGLE_CLIENT_ID: 'client-id',
     GOOGLE_CLIENT_SECRET: 'client-secret',
   };
-  const migration = readFileSync('worker/migrations/0001_init.sql', 'utf8');
-  await env.DB!.batch(unstable_splitSqlQuery(migration).map(sql => env.DB!.prepare(sql)));
+  // Every migration in order, as `wrangler d1 migrations apply` runs them. A recipe saved before
+  // the second one, with the single photo it allowed, shows what that migration does to live data.
+  const [first, ...later] = readdirSync('worker/migrations').sort();
+  await migrate(first!);
   ann = await signIn('ann');
   ben = await signIn('ben');
+  const now = new Date().toISOString();
+  await env
+    .DB!.prepare(
+      `insert into recipes (id, user_id, name, photo_path, search_text, created_at, updated_at)
+       values ('legacy', 'ann', 'Legacy', 'legacy/v1', 'legacy', ?, ?)`,
+    )
+    .bind(now, now)
+    .run();
+  for (const file of later) await migrate(file);
 }, 30_000);
 
 afterAll(() => platform.dispose());
@@ -145,6 +161,8 @@ describe('sign-in', () => {
       ['DELETE', 'records/cameras/x'],
       ['GET', 'recipe-photos/x/v'],
       ['PUT', 'recipe-photos/x'],
+      ['PATCH', 'recipe-photos/x'],
+      ['DELETE', 'recipe-photos/x/v'],
       ['POST', 'import'],
     ] as const)
       expect((await send(null, method, path, method === 'GET' ? undefined : {})).status).toBe(401);
@@ -265,18 +283,22 @@ describe('ownership', () => {
     expect((await send(ben, 'POST', 'records/recipe_versions', version)).status).toBe(400);
   });
 
-  it("when a photo belongs to someone else's recipe, it must not be read, replaced or removed", async () => {
+  it("when a photo belongs to someone else's recipe, it must not be read, added, moved or removed", async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('With photo')));
-    const { photoPath } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const { photoPaths } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const [first] = photoPaths;
 
-    expect((await send(ben, 'GET', `recipe-photos/${photoPath}`)).status).toBe(404);
+    expect((await send(ben, 'GET', `recipe-photos/${first}`)).status).toBe(404);
     expect((await send(ben, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG)).status).toBe(404);
+    await send(ben, 'PATCH', `recipe-photos/${id}`, { photoPaths: [...photoPaths].reverse() });
+    await send(ben, 'DELETE', `recipe-photos/${first}`);
     await send(ben, 'DELETE', `recipe-photos/${id}`);
     await send(ben, 'DELETE', `records/recipes/${id}`);
 
-    const photo = await send(ann, 'GET', `recipe-photos/${photoPath}`);
+    const photo = await send(ann, 'GET', `recipe-photos/${first}`);
     expect(new Uint8Array(await photo.arrayBuffer())).toEqual(JPEG);
-    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBe(photoPath);
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPaths).toEqual(photoPaths);
   });
 });
 
@@ -439,20 +461,67 @@ describe('lists', () => {
 });
 
 describe('recipe photos', () => {
-  it('when a photo is replaced, its address must change and the old file must be gone', async () => {
-    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Replaced')));
-    const first = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
-    const next = new Uint8Array([...JPEG, 9]);
-    const second = await read(send(ann, 'PUT', `recipe-photos/${id}`, next, AS_JPEG));
-    expect(second.photoPath).not.toBe(first.photoPath);
+  it('when a recipe had its one photo before several were allowed, it must become the first', async () => {
+    const legacy = await read(send(ann, 'GET', 'records/recipes/legacy'));
+    expect(legacy.photoPaths).toEqual(['legacy/v1']);
+    expect(legacy).not.toHaveProperty('photoPath');
+  });
 
-    const { objects } = await env.PHOTOS!.list({ prefix: `ann/${id}` });
-    expect(objects.map(({ size }) => size)).toEqual([next.length]);
+  it('when photos are added, they must line up in the order they came, up to six', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Six')));
+    const added: string[] = [];
+    for (let at = 0; at < 6; at += 1) {
+      const { photoPaths } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+      expect(photoPaths.slice(0, -1)).toEqual(added);
+      added.push(photoPaths.at(-1));
+    }
+    expect(new Set(added).size).toBe(6);
+
+    expect((await send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG)).status).toBe(409);
+    expect(await filesOf('ann', id)).toHaveLength(6);
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPaths).toEqual(added);
+  });
+
+  it('when one photo is removed, only its file must go and the rest keep their order', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Removed')));
+    for (let at = 0; at < 3; at += 1)
+      await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const { photoPaths } = await read(send(ann, 'GET', `records/recipes/${id}`));
+    const [first, middle, last] = photoPaths;
+
+    const left = await read(send(ann, 'DELETE', `recipe-photos/${middle}`));
+    expect(left.photoPaths).toEqual([first, last]);
+    expect(await filesOf('ann', id)).toEqual([`ann/${first}.jpg`, `ann/${last}.jpg`].sort());
+  });
+
+  it('when photos are put in a new order, only the same photos may be sent', async () => {
+    const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Moved')));
+    for (let at = 0; at < 3; at += 1)
+      await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const { photoPaths } = await read(send(ann, 'GET', `records/recipes/${id}`));
+    const moved = [photoPaths[2], photoPaths[0], photoPaths[1]];
+
+    expect(
+      (await read(send(ann, 'PATCH', `recipe-photos/${id}`, { photoPaths: moved }))).photoPaths,
+    ).toEqual(moved);
+    for (const wrong of [
+      moved.slice(1),
+      [...moved, `${id}/other`],
+      [moved[0], moved[0], moved[1]],
+      [moved[0], moved[1], `${id}/other`],
+    ])
+      expect((await send(ann, 'PATCH', `recipe-photos/${id}`, { photoPaths: wrong })).status).toBe(
+        409,
+      );
+    expect((await send(ann, 'PATCH', `recipe-photos/${id}`, { photoPaths: 'no' })).status).toBe(
+      400,
+    );
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPaths).toEqual(moved);
   });
 
   it('when the file is too large or not a JPEG, it must be refused and not stored', async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Refused')));
-    const large = new Uint8Array(1024 * 1024 + 1);
+    const large = new Uint8Array(2 * 1024 * 1024 + 1);
     large.set(JPEG);
     expect((await send(ann, 'PUT', `recipe-photos/${id}`, large, AS_JPEG)).status).toBe(413);
     const text = new TextEncoder().encode('<script>');
@@ -479,35 +548,53 @@ describe('recipe photos', () => {
       vi.restoreAllMocks();
       await env.DB!.prepare('drop trigger block_delete').run();
     }
-    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBeNull();
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPaths).toEqual([]);
   });
 
-  it('when a photo is replaced and removed at once, the recipe must never point at a missing file', async () => {
-    const next = new Uint8Array([...JPEG, 9]);
+  it('when photos are added, moved and removed at once, the recipe must point at exactly its files', async () => {
+    const pathsOf = async (id: string): Promise<string[]> =>
+      (await read(send(ann, 'GET', `records/recipes/${id}`))).photoPaths;
     const change = {
       PUT: (id: string, bindings = env) =>
-        send(ann, 'PUT', `recipe-photos/${id}`, next, AS_JPEG, bindings),
-      DELETE: (id: string, bindings = env) =>
+        send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG, bindings),
+      DELETE: async (id: string, bindings = env) =>
+        send(ann, 'DELETE', `recipe-photos/${(await pathsOf(id))[0]}`, undefined, {}, bindings),
+      CLEAR: (id: string, bindings = env) =>
         send(ann, 'DELETE', `recipe-photos/${id}`, undefined, {}, bindings),
+      PATCH: async (id: string, bindings = env) =>
+        send(
+          ann,
+          'PATCH',
+          `recipe-photos/${id}`,
+          { photoPaths: (await pathsOf(id)).reverse() },
+          {},
+          bindings,
+        ),
     };
     for (const [first, second] of [
       ['PUT', 'DELETE'],
       ['DELETE', 'PUT'],
       ['PUT', 'PUT'],
+      ['DELETE', 'DELETE'],
+      ['PATCH', 'PUT'],
+      ['PUT', 'CLEAR'],
     ] as const) {
       const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Raced')));
       await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
-      const racing = interrupted(/^update recipes set photo_path/, () => read(change[second](id)));
-      await read(change[first](id, racing));
+      await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+      const racing = interrupted(/^update recipes set photo_paths/, () => read(change[second](id)));
+      // A move that lost its race is refused; every other change goes through.
+      const answer = await change[first](id, racing);
+      expect(answer.status).toBe(first === 'PATCH' ? 409 : 200);
 
-      const { photoPath } = await read(send(ann, 'GET', `records/recipes/${id}`));
-      expect(await filesOf('ann', id)).toEqual(photoPath ? [`ann/${photoPath}.jpg`] : []);
+      const paths = await pathsOf(id);
+      expect(await filesOf('ann', id)).toEqual(paths.map(path => `ann/${path}.jpg`).sort());
     }
   });
 
   it('when the recipe is deleted during an upload, no file must be left behind', async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Vanished')));
-    const racing = interrupted(/^update recipes set photo_path/, () =>
+    const racing = interrupted(/^update recipes set photo_paths/, () =>
       read(send(ann, 'DELETE', `records/recipes/${id}`)),
     );
     const upload = await send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG, racing);
@@ -539,7 +626,9 @@ describe('recipe photos', () => {
 
   it('when the file cannot be deleted, removing the photo must fail and stay possible', async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Stuck')));
-    const { photoPath } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const { photoPaths } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const [first, second] = photoPaths;
     const PHOTOS = new Proxy(env.PHOTOS!, {
       get: (bucket, key) =>
         key === 'delete' ? () => Promise.reject(new Error('down')) : Reflect.get(bucket, key),
@@ -548,22 +637,25 @@ describe('recipe photos', () => {
     const failed = await send(
       ann,
       'DELETE',
-      `recipe-photos/${id}`,
+      `recipe-photos/${first}`,
       undefined,
       {},
       { ...env, PHOTOS },
     );
     vi.restoreAllMocks();
     expect(failed.status).toBe(500);
-    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPath).toBe(photoPath);
+    // Back in its place, not at the end.
+    expect((await read(send(ann, 'GET', `records/recipes/${id}`))).photoPaths).toEqual(photoPaths);
 
-    await read(send(ann, 'DELETE', `recipe-photos/${id}`));
-    expect(await filesOf('ann', id)).toEqual([]);
+    await read(send(ann, 'DELETE', `recipe-photos/${first}`));
+    expect(await filesOf('ann', id)).toEqual([`ann/${second}.jpg`]);
   });
 
   it('when a photo is shown again, it must be checked with the server and not sent twice', async () => {
     const { id } = await read(send(ann, 'POST', 'records/recipes', recipe('Cached')));
-    const { photoPath } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
+    const {
+      photoPaths: [photoPath],
+    } = await read(send(ann, 'PUT', `recipe-photos/${id}`, JPEG, AS_JPEG));
     const photo = await send(ann, 'GET', `recipe-photos/${photoPath}`);
     expect(photo.headers.get('Cache-Control')).toBe('private, no-cache');
     const again = await send(ann, 'GET', `recipe-photos/${photoPath}`, undefined, {

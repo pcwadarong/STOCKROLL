@@ -26,7 +26,8 @@ const LINE_SCALE: Record<ProfileLineSize, number> = { s: 0.6, m: 1, l: 1.45 };
 // `createVar` gives `var(--name)`; an inline style needs the bare `--name`.
 const nameOf = (cssVar: string) => cssVar.slice(4, -1);
 
-type WallItem = { id: string; ratio: number; recipe: ProfileRecipe };
+/** One photo on the wall. `at` is its place among its recipe's photos, from 0. */
+type WallItem = { id: string; ratio: number; recipe: ProfileRecipe; url: string; at: number };
 
 const useWidth = () => {
   const ref = useRef<HTMLDivElement>(null);
@@ -50,24 +51,28 @@ const Photo = ({
   index: number;
   onRatio: (id: string, ratio: number) => void;
 }) => (
+  // The menu takes the reader to a recipe's first photo; the name under it covers the rest.
   <figure
     className={`${css.figure} ${css.fadeIn}`}
     style={{ animationDelay: `${index * 30}ms`, flexGrow: item.ratio }}
-    data-block={item.id}
-    tabIndex={-1}
+    {...(item.at === 0 && { 'data-block': item.recipe.id, tabIndex: -1 })}
   >
     <img
       className={css.photo}
       style={{ aspectRatio: item.ratio }}
-      src={item.recipe.photoUrl}
-      alt={`Shot with ${item.recipe.name}`}
+      src={item.url}
+      alt={
+        item.recipe.photoUrls.length > 1
+          ? `Shot with ${item.recipe.name}, ${item.at + 1} of ${item.recipe.photoUrls.length}`
+          : `Shot with ${item.recipe.name}`
+      }
       loading="lazy"
       onLoad={event => {
         const { naturalWidth, naturalHeight } = event.currentTarget;
         if (naturalWidth && naturalHeight) onRatio(item.id, naturalWidth / naturalHeight);
       }}
     />
-    <figcaption className={css.caption}>{item.recipe.name}</figcaption>
+    {item.at === 0 && <figcaption className={css.caption}>{item.recipe.name}</figcaption>}
   </figure>
 );
 
@@ -124,11 +129,15 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
       ? (withPhoto.find(recipe => recipe.id === style.cover) ?? withPhoto[0])
       : undefined;
 
-  const toItem = (recipe: ProfileRecipe): WallItem => ({
-    id: recipe.id,
-    ratio: ratios[recipe.id] ?? UNKNOWN_RATIO,
-    recipe,
-  });
+  // Every photo of a recipe goes on the wall, in the order the recipe keeps them.
+  const toItems = (recipe: ProfileRecipe): WallItem[] =>
+    recipe.photoUrls.map((url, at) => ({
+      id: url,
+      ratio: ratios[url] ?? UNKNOWN_RATIO,
+      recipe,
+      url,
+      at,
+    }));
   const onRatio = (id: string, ratio: number) =>
     setRatios(current => (current[id] === ratio ? current : { ...current, [id]: ratio }));
 
@@ -244,7 +253,7 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
           if (section.kind === 'photos') {
             return (
               <section key={section.recipes[0]?.id} className={css.wall} aria-label="Photos">
-                <Rows rows={wallRows(section.recipes.map(toItem), perRow)} onRatio={onRatio} />
+                <Rows rows={wallRows(section.recipes.flatMap(toItems), perRow)} onRatio={onRatio} />
               </section>
             );
           }

@@ -64,7 +64,7 @@ export const TABLES: Readonly<Record<string, Table>> = {
       isFavorite: 'boolean',
       note: 'text',
     },
-    readOnly: { ...STAMPS, listRank: 'integer', photoPath: 'text' },
+    readOnly: { ...STAMPS, listRank: 'integer', photoPaths: 'json' },
     searched: ['name', 'baseSimulation', 'note'],
   },
   recipe_versions: {

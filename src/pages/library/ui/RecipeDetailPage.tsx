@@ -25,7 +25,7 @@ import { removeVersion } from '../model/recipe-actions';
 import { copyRecipeText } from '../model/share-recipe';
 import { useRecipeLibrary } from '../model/use-recipe-library';
 
-import { RecipePhoto } from './RecipePhoto';
+import { RecipePhotos } from './RecipePhotos';
 import { SettingsView } from './SettingsView';
 
 import * as css from './LibraryPage.css';
@@ -217,7 +217,7 @@ export const RecipeDetailPage = () => {
           }
         >
           {session.status === 'signed-in' ? (
-            <RecipePhoto recipe={recipe} onChanged={reload} />
+            <RecipePhotos recipe={recipe} onChanged={reload} />
           ) : session.status === 'signed-out' ? (
             <>
               <p className={css.note}>

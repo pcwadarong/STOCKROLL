@@ -7,8 +7,8 @@ import {
   RECIPE_ORDER,
   RECIPE_STATES,
   recipeCollection,
+  recipeCoverUrl,
   recipeNote,
-  recipePhotoUrl,
   recipeVersionCollection,
   systemOf,
   SYSTEMS,
@@ -162,7 +162,7 @@ export const RecipeListPage = () => {
                     id: recipe.id,
                     title: recipe.name,
                     sub: recipe.baseSimulation ?? SYSTEMS[systemOf(recipe)].label,
-                    photoUrl: recipePhotoUrl(recipe.photoPath),
+                    photoUrl: recipeCoverUrl(recipe),
                     badge: latestVersion(versions.records, recipe.id)?.settings.customSlot,
                   }))}
                 />

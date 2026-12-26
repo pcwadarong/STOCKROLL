@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import {
   latestVersion,
   recipeCollection,
+  recipeCoverUrl,
   type RecipeLine,
   recipeLines,
   recipePhotoUrl,
@@ -21,7 +22,10 @@ export type ProfileRecipe = {
   system: RecipeSystem;
   /** The look it is built on, or the camera system when it has none. */
   look: string;
+  /** Address of the cover, the first example photo. */
   photoUrl: string | undefined;
+  /** Addresses of every example photo, cover first. */
+  photoUrls: string[];
   /** Settings of the newest version. */
   settings: RecipeSettings;
   /** The same settings written out, one line each. */
@@ -46,7 +50,8 @@ export const useProfileRecipes = () => {
           name: recipe.name,
           system,
           look: recipe.baseSimulation || SYSTEMS[system].label,
-          photoUrl: recipePhotoUrl(recipe.photoPath),
+          photoUrl: recipeCoverUrl(recipe),
+          photoUrls: (recipe.photoPaths ?? []).flatMap(path => recipePhotoUrl(path) ?? []),
           settings,
           lines: recipeLines(system, settings),
         };

@@ -21,11 +21,11 @@ export type Recipe = {
   /** Starred by the user. Independent of `state`: a favorite can be in the camera or archived. */
   isFavorite: boolean;
   /**
-   * Where the example photo is, when one is attached: turn it into an address with
-   * `recipePhotoUrl`. Changes when the photo is replaced. Set by the photo API only:
-   * saving a recipe passes over it.
+   * Where the example photos are, in order; the first is the cover. Turn one into an address with
+   * `recipePhotoUrl`. Set by the photo API only: saving a recipe passes over it. Absent on a
+   * recipe kept on this device, which cannot hold photos.
    */
-  photoPath?: string | null;
+  photoPaths?: readonly string[];
 };
 
 /** Settings are append-only: changing them adds a version so past shots keep pointing at what was used. */
