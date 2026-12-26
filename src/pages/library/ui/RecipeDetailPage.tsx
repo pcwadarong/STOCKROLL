@@ -218,20 +218,27 @@ export const RecipeDetailPage = () => {
         >
           {session.status === 'signed-in' ? (
             <RecipePhoto recipe={recipe} onChanged={reload} />
+          ) : session.status === 'signed-out' ? (
+            <>
+              <p className={css.note}>
+                Photos are private, so adding an example photo needs an account. The recipe itself
+                is saved in this browser.
+              </p>
+              <div>
+                <Button size="small" onClick={() => void signInWithGoogle()}>
+                  Sign in with Google
+                </Button>
+              </div>
+              {signInError && <ErrorText>{signInError}</ErrorText>}
+            </>
           ) : (
-            session.status === 'signed-out' && (
-              <>
-                <p className={css.note}>
-                  Photos are private, so adding an example photo needs an account. The recipe itself
-                  is saved in this browser.
-                </p>
-                <div>
-                  <Button size="small" onClick={() => void signInWithGoogle()}>
-                    Sign in with Google
-                  </Button>
-                </div>
-                {signInError && <ErrorText>{signInError}</ErrorText>}
-              </>
+            // Without this the photo would be missing with no word on why.
+            session.status !== 'loading' && (
+              <p className={css.note}>
+                {session.status === 'unavailable'
+                  ? 'Adding an example photo needs an account, and sign-in is not set up on this build.'
+                  : 'Could not connect, so an example photo cannot be added right now. Check your connection.'}
+              </p>
             )
           )}
           {recipe.note && <NoteText>{recipe.note}</NoteText>}

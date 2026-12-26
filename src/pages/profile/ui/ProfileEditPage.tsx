@@ -18,7 +18,7 @@ import {
   type ProfileStyle,
   switchId,
 } from '@/entities/profile';
-import { RecordsGate } from '@/features/auth';
+import { RecordsGate, type SessionState, useSession } from '@/features/auth';
 import { Button } from '@/shared/ui/Button';
 import { Control, SwatchRow } from '@/shared/ui/Control';
 import { controls } from '@/shared/ui/Control.css';
@@ -53,14 +53,29 @@ const TEXT_FIELDS: readonly { key: TextKey; label: string; placeholder: string }
 
 type Update = (patch: Partial<ProfileStyle>) => void;
 
+/**
+ * What to say when there are no photos to pick from. Photos need an account, so a guest would
+ * otherwise be told to add one and find no way to.
+ */
+const NO_PHOTOS: Record<SessionState['status'], string> = {
+  'signed-in': 'Add an example photo to a recipe on its page, and it shows up here.',
+  'signed-out':
+    'Photos are kept private, so they need an account. Sign in under Me, then add an example photo to a recipe.',
+  unavailable: 'Photos need an account, and sign-in is not set up on this build.',
+  unreachable: 'Could not connect, so photos cannot be shown. Check your connection.',
+  loading: '',
+};
+
 const LookFields = ({
   style,
   update,
   covers,
+  noPhotos,
 }: {
   style: ProfileStyle;
   update: Update;
   covers: readonly ProfileRecipe[];
+  noPhotos: string;
 }) => {
   const { accentFallback } = profileColors(style);
   const cover = covers.find(recipe => recipe.id === style.cover) ?? covers[0];
@@ -104,9 +119,7 @@ const LookFields = ({
         <Control
           label="Opens with"
           hint={
-            style.opening === 'photo' && covers.length === 0
-              ? 'Add an example photo to a recipe to open with it.'
-              : undefined
+            style.opening === 'photo' && covers.length === 0 ? noPhotos || undefined : undefined
           }
         >
           <Segments
@@ -215,10 +228,12 @@ const PhotoFields = ({
   style,
   update,
   photos,
+  noPhotos,
 }: {
   style: ProfileStyle;
   update: Update;
   photos: readonly ProfileRecipe[];
+  noPhotos: string;
 }) => {
   const ordered = inProfileOrder(photos, style.photoOrder);
   const ids = ordered.map(recipe => recipe.id);
@@ -237,7 +252,7 @@ const PhotoFields = ({
         </Control>
       </div>
       {ordered.length === 0 ? (
-        <p className={css.note}>Add an example photo to a recipe to put it on the wall.</p>
+        noPhotos && <p className={css.note}>{noPhotos}</p>
       ) : (
         <ol className={css.recipes}>
           {ordered.map((recipe, index) => {
@@ -378,6 +393,7 @@ export const ProfileEditPage = () => {
   const { style, update } = useProfileStyle();
   const { recipes, ready, failed } = useProfileRecipes(style.order);
   const folded = useFoldedStage();
+  const noPhotos = NO_PHOTOS[useSession().state.status];
   const [width, setWidth] = useState<'phone' | 'wide'>('phone');
   // Photos of recipes on the profile. A recipe left off takes its photo with it.
   const covers = recipes.filter(recipe => recipe.photoUrl && !style.hidden.includes(recipe.id));
@@ -412,10 +428,12 @@ export const ProfileEditPage = () => {
               </EmptyState>
             )}
           </RecordsGate>
-          <LookFields style={style} update={update} covers={covers} />
+          <LookFields style={style} update={update} covers={covers} noPhotos={noPhotos} />
           <WordFields style={style} update={update} />
           <LayoutFields style={style} update={update} />
-          {ready && <PhotoFields style={style} update={update} photos={covers} />}
+          {ready && (
+            <PhotoFields style={style} update={update} photos={covers} noPhotos={noPhotos} />
+          )}
           {ready && <RecipeFields style={style} update={update} recipes={recipes} />}
           <div className={bench.actions}>
             <Button variant="primary" className={bench.action} to="/profile">
