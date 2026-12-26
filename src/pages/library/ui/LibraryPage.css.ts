@@ -4,6 +4,7 @@ import { style, styleVariants } from '@vanilla-extract/css';
 import { beige } from '@/shared/config/accent.css';
 import { COMPACT_MEDIA_QUERY, NARROW_MEDIA_QUERY } from '@/shared/config/responsive';
 import { labelText } from '@/shared/ui/label.css';
+import { remove } from '@/shared/ui/reorder.css';
 
 const INK = vars.$color.fg.neutral;
 
@@ -150,6 +151,38 @@ export const photo = style({
   borderRadius: vars.$radius.r1,
   border: `1px solid ${vars.$color.stroke.neutralSubtle}`,
 });
+
+// Every example photo in a row of its own, to put in order or remove. Rows are list items so
+// `dragToReorder` can move them.
+export const photoList = style({
+  display: 'grid',
+  gap: vars.$dimension.x2,
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+});
+
+export const photoRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: vars.$dimension.x3,
+  background: vars.$color.bg.layerDefault,
+  selectors: { '&[data-dragging]': { position: 'relative', zIndex: 1 } },
+});
+
+export const photoThumb = style({
+  width: vars.$dimension.x12,
+  height: vars.$dimension.x12,
+  objectFit: 'cover',
+  borderRadius: vars.$radius.r1,
+  border: `1px solid ${vars.$color.stroke.neutralSubtle}`,
+});
+
+// A row here is one line tall, so its remove button sits in the middle, not at the top.
+export const photoRemove = style([remove, { alignSelf: 'center', marginTop: 0 }]);
+
+// Pushes the remove button to the end of the row.
+export const photoLabel = style([note, { flex: 1 }]);
 
 export const hiddenInput = style({ display: 'none' });
 

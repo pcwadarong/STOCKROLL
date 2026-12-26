@@ -10,7 +10,7 @@ import {
   liveSlots,
   nextEmptySlot,
   type Recipe,
-  recipePhotoUrl,
+  recipeCoverUrl,
   slotOfRecipe,
   type Strip,
   STRIP_SYSTEM,
@@ -128,7 +128,7 @@ const StripEditForm = ({
       >
         <div className={css.dockCard}>
           <FilmStrip
-            contents={slotContents(slots, recipes, recipe => recipePhotoUrl(recipe.photoPath))}
+            contents={slotContents(slots, recipes, recipe => recipeCoverUrl(recipe))}
             selected={selected}
             onSelect={setSelected}
           />
@@ -199,7 +199,7 @@ const StripEditForm = ({
                   id: recipe.id,
                   title: recipe.name,
                   sub: recipe.baseSimulation,
-                  photoUrl: recipePhotoUrl(recipe.photoPath),
+                  photoUrl: recipeCoverUrl(recipe),
                   badge: slot,
                   pressed: slot === selected,
                 };

@@ -29,6 +29,7 @@ import { controls } from '@/shared/ui/Control.css';
 import { dragToReorder } from '@/shared/ui/drag-reorder';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Segments } from '@/shared/ui/Options';
+import * as reorder from '@/shared/ui/reorder.css';
 import { useFoldedStage } from '@/shared/ui/use-folded-stage';
 import * as bench from '@/shared/ui/workbench.css';
 import { AppBar } from '@/widgets/app-bar';
@@ -280,7 +281,7 @@ const PageFields = ({
   const grip = (id: string, name: string, index: number) => (
     <button
       type="button"
-      className={css.grip}
+      className={reorder.grip}
       data-grip={id}
       aria-label={`Move ${name}`}
       aria-describedby="profile-move-hint"
@@ -300,7 +301,7 @@ const PageFields = ({
   const removeButton = (id: string, name: string) => (
     <button
       type="button"
-      className={css.remove}
+      className={reorder.remove}
       aria-label={`Remove ${name} from the page`}
       onClick={() => remove(id, name)}
     >

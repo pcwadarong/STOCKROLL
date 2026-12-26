@@ -80,7 +80,7 @@ export const useRecipeCard = (
   );
 
   const known = recipe !== undefined;
-  const path = recipe?.photoPath ?? null;
+  const path = recipe?.photoPaths?.[0] ?? null;
   useEffect(() => {
     if (!known) return;
     let active = true;

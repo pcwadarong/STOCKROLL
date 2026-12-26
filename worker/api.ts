@@ -3,7 +3,7 @@ import type { Env } from './env';
 import { HttpError, json } from './http';
 import { handleImport } from './import';
 import { logRequest } from './log';
-import { handleRecipePhotos, removePhoto, sweepPhotos } from './recipe-photos';
+import { handleRecipePhotos, removePhotos, sweepPhotos } from './recipe-photos';
 import { handleRecords } from './records';
 
 /** Answers a request about the records or photos of a signed-in account. */
@@ -20,7 +20,7 @@ const serve = async (
     const deletesRecipe =
       request.method === 'DELETE' && table === 'recipes' && id && rest.length === 0;
     if (deletesRecipe && env.PHOTOS)
-      await removePhoto({ db: env.DB, photos: env.PHOTOS }, userId, id);
+      await removePhotos({ db: env.DB, photos: env.PHOTOS }, userId, id);
     const answer = await handleRecords(request, path, env.DB, userId);
     if (deletesRecipe && env.PHOTOS) await sweepPhotos(env.PHOTOS, userId, id);
     return json(answer);

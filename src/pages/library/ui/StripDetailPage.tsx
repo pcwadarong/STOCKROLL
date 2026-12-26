@@ -5,7 +5,7 @@ import {
   filledSlots,
   liveSlots,
   RECIPE_SLOTS,
-  recipePhotoUrl,
+  recipeCoverUrl,
   SIMULATION_SLOTS,
   STRIP_SLOTS,
   stripCollection,
@@ -64,7 +64,7 @@ export const StripDetailPage = () => {
     );
 
   const slots = liveSlots(strip.slots, new Set(recipes.map(recipe => recipe.id)));
-  const contents = slotContents(slots, recipes, recipe => recipePhotoUrl(recipe.photoPath));
+  const contents = slotContents(slots, recipes, recipe => recipeCoverUrl(recipe));
 
   return (
     <PageShell wide back="/recipes/strips" title="Strip">

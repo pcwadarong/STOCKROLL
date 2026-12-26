@@ -5,8 +5,8 @@ import {
   filledSlots,
   liveSlots,
   recipeCollection,
+  recipeCoverUrl,
   recipeIdsOf,
-  recipePhotoUrl,
   STRIP_ORDER,
   STRIP_SLOTS,
   stripCollection,
@@ -116,7 +116,7 @@ export const StripListPage = () => {
                           </span>
                           <FilmStrip
                             contents={slotContents(slots, recipes.records, recipe =>
-                              recipePhotoUrl(recipe.photoPath),
+                              recipeCoverUrl(recipe),
                             )}
                           />
                         </Link>
