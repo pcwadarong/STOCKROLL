@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 
-import { inProfileOrder } from '@/entities/profile';
 import {
   latestVersion,
   recipeCollection,
@@ -30,33 +29,29 @@ export type ProfileRecipe = {
 };
 
 /**
- * Loads the user's recipes for the profile, in the order the user set.
- * @param order recipe ids in the user's order
- * @returns every recipe in display order and whether the lists have loaded
+ * Loads the user's recipes for the profile, in the order the recipe list keeps them.
+ * @returns every recipe and whether the lists have loaded
  */
-export const useProfileRecipes = (order: readonly string[]) => {
+export const useProfileRecipes = () => {
   const recipes = useCollection(recipeCollection);
   const versions = useCollection(recipeVersionCollection);
 
   const items = useMemo(
     () =>
-      inProfileOrder(
-        recipes.items.map((recipe): ProfileRecipe => {
-          const system = systemOf(recipe);
-          const settings = latestVersion(versions.items, recipe.id)?.settings ?? {};
-          return {
-            id: recipe.id,
-            name: recipe.name,
-            system,
-            look: recipe.baseSimulation || SYSTEMS[system].label,
-            photoUrl: recipePhotoUrl(recipe.photoPath),
-            settings,
-            lines: recipeLines(system, settings),
-          };
-        }),
-        order,
-      ),
-    [recipes.items, versions.items, order],
+      recipes.items.map((recipe): ProfileRecipe => {
+        const system = systemOf(recipe);
+        const settings = latestVersion(versions.items, recipe.id)?.settings ?? {};
+        return {
+          id: recipe.id,
+          name: recipe.name,
+          system,
+          look: recipe.baseSimulation || SYSTEMS[system].label,
+          photoUrl: recipePhotoUrl(recipe.photoPath),
+          settings,
+          lines: recipeLines(system, settings),
+        };
+      }),
+    [recipes.items, versions.items],
   );
 
   return {

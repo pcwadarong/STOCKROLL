@@ -17,7 +17,7 @@ import * as css from './ProfilePage.css';
  */
 export const ProfilePage = () => {
   const { style } = useProfileStyle();
-  const { recipes, ready, failed } = useProfileRecipes(style.order);
+  const { recipes, ready, failed } = useProfileRecipes();
 
   return (
     <div className={css.page}>

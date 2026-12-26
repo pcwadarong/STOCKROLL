@@ -1,14 +1,24 @@
 export {
+  defaultBlocks,
+  type PageSection,
+  pageSections,
+  PROFILE_LINE_SIZES,
+  type ProfileBlock,
+  type ProfileLineSize,
+  RECIPE_SHOWS,
+  type RecipeShow,
+  recipesOnPage,
+  recipesToImport,
+  TEXT_BLOCK_LIMIT,
+} from './model/profile-blocks';
+export {
   cleanInstagram,
   DEFAULT_PROFILE_STYLE,
-  inProfileOrder,
-  moveInOrder,
   moveToIndex,
   parseProfileStyle,
   PROFILE_ACCENT_SWATCHES,
   PROFILE_BACKGROUND_SWATCHES,
   PROFILE_LIMITS,
-  PROFILE_LINE_SIZES,
   PROFILE_MENUS,
   PROFILE_OPENINGS,
   PROFILE_PHOTO_LAYOUTS,
@@ -16,8 +26,6 @@ export {
   PROFILE_TYPES,
   profileColors,
   type ProfileStyle,
-  switchId,
-  wallPhotos,
 } from './model/profile-style';
 export {
   MAX_ROW_STRETCH,

@@ -14,7 +14,7 @@ const gap = createVar();
 // Side margin of the page.
 const edge = createVar();
 const section = createVar();
-// Size of the middle and closing lines, as a share of their base size.
+// Size of a line of the user's own, as a share of its base size. Each line sets its own.
 export const lineScale = createVar();
 
 // Wide enough for the desktop layout: three columns, recipes in two.
@@ -179,7 +179,6 @@ export const row = style({
   transition: `color ${vars.$duration.d2}`,
   selectors: {
     '&:hover, &:focus-visible': { color: accentColor },
-    '&[aria-pressed="true"]': { color: accentColor },
   },
   '@media': { [REDUCED_MOTION_QUERY]: { transition: 'none' } },
 });
@@ -190,32 +189,9 @@ export const rowName = style({ fontWeight: vars.$fontWeight.bold });
 
 export const rowLook = style([labelText, { color: faint(65), textAlign: 'right' }]);
 
-// The menu folded down to the recipe being shown.
-export const picked = style({ display: 'grid', gap: vars.$dimension.x4 });
-
-export const back = style([
-  labelText,
-  {
-    justifySelf: 'start',
-    padding: 0,
-    paddingBlock: vars.$dimension.x1,
-    border: 0,
-    background: 'none',
-    color: faint(75),
-    cursor: 'pointer',
-    selectors: { '&:hover, &:focus-visible': { color: accentColor } },
-  },
-]);
-
 const rise = keyframes({
   from: { opacity: 0, transform: 'translateY(0.5rem)' },
   to: { opacity: 1, transform: 'none' },
-});
-
-// Appears with a short rise when a recipe is picked; still for anyone who asked for less motion.
-export const enter = style({
-  animation: `${rise} ${vars.$duration.d4} ${vars.$timingFunction.enter} both`,
-  '@media': { [REDUCED_MOTION_QUERY]: { animation: 'none' } },
 });
 
 export const settings = style({
@@ -224,7 +200,6 @@ export const settings = style({
   columnGap: vars.$dimension.x4,
   rowGap: vars.$dimension.x1,
   margin: 0,
-  '@container': { [WIDE]: { maxWidth: '30rem' } },
 });
 
 // Lets each label and value pair sit in the list's two columns.
@@ -288,7 +263,7 @@ export const card = style({
   textAlign: 'left',
   cursor: 'pointer',
   selectors: {
-    '&:hover, &:focus-visible, &[aria-pressed="true"]': { color: accentColor },
+    '&:hover, &:focus-visible': { color: accentColor },
   },
 });
 
@@ -300,13 +275,46 @@ export const thumb = style({
   aspectRatio: '4 / 5',
   objectFit: 'cover',
   background: faint(12),
-  transition: `outline-color ${vars.$duration.d2}`,
-  outline: '2px solid transparent',
-  outlineOffset: vars.$dimension.x0_5,
-  selectors: { [`${card}[aria-pressed="true"] &`]: { outlineColor: accentColor } },
 });
 
 export const emptyThumb = style([thumb, { display: 'grid', placeItems: 'center' }]);
+
+// ---- A recipe with its settings ----
+
+// The photo and the settings one under the other, side by side once there is room.
+export const recipeBlock = style({
+  display: 'grid',
+  gap: vars.$dimension.x4,
+  scrollMarginTop: vars.$dimension.x4,
+  outline: 'none',
+  '@container': {
+    [WIDE]: {
+      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+      alignItems: 'start',
+      columnGap: vars.$dimension.x8,
+    },
+  },
+});
+
+export const blockPhoto = style({
+  display: 'block',
+  width: '100%',
+  height: 'auto',
+  background: faint(12),
+});
+
+export const blockBody = style({ display: 'grid', alignContent: 'start', gap: vars.$dimension.x4 });
+
+export const blockTitle = style({
+  display: 'grid',
+  gridTemplateColumns: '2.25rem minmax(0, 1fr) auto',
+  alignItems: 'baseline',
+  columnGap: vars.$dimension.x2,
+  margin: 0,
+  paddingBottom: vars.$dimension.x3,
+  borderBottom: `1px solid ${faint(30)}`,
+  font: 'inherit',
+});
 
 // ---- Photos ----
 
@@ -319,6 +327,8 @@ export const wallRow = style({ display: 'flex', alignItems: 'flex-start', gap })
 
 export const figure = style({
   display: 'grid',
+  scrollMarginTop: vars.$dimension.x4,
+  outline: 'none',
   flex: '1 1 0',
   minWidth: 0,
   gap: vars.$dimension.x1_5,
@@ -371,7 +381,5 @@ export const line = styleVariants({
     },
   ],
 });
-
-export const closing = style({ textAlign: 'center' });
 
 export const empty = style({ margin: 0, color: faint(70) });

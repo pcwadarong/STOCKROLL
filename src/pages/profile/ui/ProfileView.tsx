@@ -1,26 +1,27 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 
 import {
+  defaultBlocks,
+  pageSections,
   profileColors,
+  type ProfileLineSize,
   type ProfileStyle,
+  recipesOnPage,
   UNKNOWN_RATIO,
-  wallPhotos,
   type WallRow,
   wallRows,
 } from '@/entities/profile';
 import { formatRecipeText } from '@/entities/recipe';
+import { REDUCED_MOTION_QUERY } from '@/shared/config/responsive';
 
 import type { ProfileRecipe } from '../model/use-profile-recipes';
 
 import * as css from './ProfileView.css';
 
-/** Rows of photos above the middle line. */
-const ROWS_BEFORE_LINE = 2;
-
 /** From this width a row aims at three portraits instead of two. Matches the stylesheet's `WIDE`. */
 const WIDE_PX = 640;
 
-const LINE_SCALE = { s: 0.6, m: 1, l: 1.45 } as const;
+const LINE_SCALE: Record<ProfileLineSize, number> = { s: 0.6, m: 1, l: 1.45 };
 
 // `createVar` gives `var(--name)`; an inline style needs the bare `--name`.
 const nameOf = (cssVar: string) => cssVar.slice(4, -1);
@@ -52,6 +53,8 @@ const Photo = ({
   <figure
     className={`${css.figure} ${css.fadeIn}`}
     style={{ animationDelay: `${index * 30}ms`, flexGrow: item.ratio }}
+    data-block={item.id}
+    tabIndex={-1}
   >
     <img
       className={css.photo}
@@ -89,52 +92,36 @@ const Rows = ({
 
 type ProfileViewProps = {
   style: ProfileStyle;
-  /** Every recipe in display order, hidden ones included. */
+  /** Every recipe of the user, whether on the page or not. */
   recipes: readonly ProfileRecipe[];
   /** Name to show when the profile has none of its own. */
   fallbackName: string;
 };
 
 /**
- * The user's profile as a visitor sees it: the opening, the recipe menu, the photos and the
- * user's own lines. Picking a recipe folds the menu down to it, shows its settings when the
- * user chose to share them, then its photos, then the rest.
- * @param props the profile's style, the recipes to show and a name to fall back on
+ * The user's profile as a visitor sees it: the opening, a menu of the recipes on the page, then
+ * the page's blocks top to bottom. Photo-only recipes in a row run together as one wall; a recipe
+ * with its settings and a line of the user's own each stand on their own.
+ * @param props the profile's style, the user's recipes and a name to fall back on
  */
 export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) => {
   const { ref, width } = useWidth();
-  const [pickedId, setPickedId] = useState<string>();
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const [copied, setCopied] = useState('');
-  const backRef = useRef<HTMLButtonElement>(null);
-  // The recipe that was open last, so leaving it puts focus back on its row.
-  const leftId = useRef<string>(undefined);
-
-  const pick = (id: string | undefined) => {
-    leftId.current = id ? undefined : pickedId;
-    setPickedId(id);
-  };
-
-  useEffect(() => {
-    // Picking swaps the menu for the recipe, so focus would fall to the page. Keep it in place.
-    if (pickedId) backRef.current?.focus();
-    else if (leftId.current)
-      ref.current?.querySelector<HTMLElement>(`[data-recipe="${leftId.current}"]`)?.focus();
-  }, [pickedId, ref]);
 
   const colors = profileColors(style);
-  const visible = recipes.filter(recipe => !style.hidden.includes(recipe.id));
-  const picked = visible.find(recipe => recipe.id === pickedId);
   const name = style.name.trim() || fallbackName;
   const perRow = style.photos === 'single' ? 1 : width >= WIDE_PX ? 3 : 2;
+  const blocks = style.blocks ?? defaultBlocks(recipes);
+  const sections = pageSections(blocks, recipes);
+  const onPage = recipesOnPage(blocks, recipes);
+  const numberOf = (recipe: ProfileRecipe) => String(onPage.indexOf(recipe) + 1).padStart(2, '0');
 
-  const withPhoto = visible.filter(recipe => recipe.photoUrl);
-  const onWall = wallPhotos(withPhoto, style);
-  // A photo picked to open the page is used even when it is off the wall; otherwise the first
-  // photo on the wall opens it.
+  const withPhoto = onPage.filter(recipe => recipe.photoUrl);
+  // A photo picked to open the page is used while its recipe is on the page; otherwise the first.
   const coverRecipe =
     style.opening === 'photo'
-      ? (withPhoto.find(recipe => recipe.id === style.cover) ?? onWall[0])
+      ? (withPhoto.find(recipe => recipe.id === style.cover) ?? withPhoto[0])
       : undefined;
 
   const toItem = (recipe: ProfileRecipe): WallItem => ({
@@ -145,17 +132,14 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
   const onRatio = (id: string, ratio: number) =>
     setRatios(current => (current[id] === ratio ? current : { ...current, [id]: ratio }));
 
-  const ownPhotos = picked && onWall.includes(picked) ? [toItem(picked)] : [];
-  const others = onWall.filter(recipe => recipe.id !== picked?.id).map(toItem);
-  // The wall is broken into rows once and the middle line goes between two of them, so it never
-  // forces a short run of photos into an odd row.
-  const otherRows = wallRows(others, perRow);
-  const split = style.middle.trim() ? ROWS_BEFORE_LINE : otherRows.length;
-  const before = picked ? [] : otherRows.slice(0, split);
-  const after = picked ? otherRows : otherRows.slice(split);
-
-  const lineClass = css.line[style.lineType];
-  const shared = picked && style.shownSettings.includes(picked.id) && picked.lines.length > 0;
+  // Takes the reader to a recipe on the page, and focus with them so a screen reader follows.
+  const goTo = (id: string) => {
+    const target = ref.current?.querySelector<HTMLElement>(`[data-block="${id}"]`);
+    if (!target) return;
+    const still = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  };
 
   const copy = async (recipe: ProfileRecipe) => {
     try {
@@ -172,7 +156,6 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
     [nameOf(css.pageColor)]: colors.page,
     [nameOf(css.inkColor)]: colors.ink,
     [nameOf(css.accentColor)]: colors.accent,
-    [nameOf(css.lineScale)]: String(LINE_SCALE[style.lineSize]),
   } as CSSProperties;
 
   const instagram = style.instagram && (
@@ -186,76 +169,37 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
     </a>
   );
 
-  const rowBody = (recipe: ProfileRecipe, index: number) => (
-    <>
-      <span className={css.number}>{String(index + 1).padStart(2, '0')}</span>
-      <span className={css.rowName}>{recipe.name}</span>
-      <span className={css.rowLook}>{recipe.look}</span>
-    </>
-  );
-
-  const menu = picked ? (
-    <div className={`${css.picked} ${css.enter}`} key={picked.id}>
-      <button ref={backRef} type="button" className={css.back} onClick={() => pick(undefined)}>
-        ← All recipes
-      </button>
-      <h2 className={css.row}>{rowBody(picked, visible.indexOf(picked))}</h2>
-      {shared && (
-        <>
-          <dl className={css.settings} aria-label={`${picked.name} settings`}>
-            {picked.lines.map(line => (
-              <div key={line.label} className={css.settingRow}>
-                <dt className={css.settingLabel}>{line.label}</dt>
-                <dd className={css.settingValue}>{line.value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className={css.actions}>
-            <button type="button" className={css.action} onClick={() => void copy(picked)}>
-              {copied === picked.id ? 'Copied' : 'Copy settings'}
+  const menu =
+    style.menu === 'swipe' ? (
+      <ul className={css.swipe}>
+        {onPage.map(recipe => (
+          <li key={recipe.id} className={css.swipeItem}>
+            <button type="button" className={css.card} onClick={() => goTo(recipe.id)}>
+              {recipe.photoUrl ? (
+                <img className={css.thumb} src={recipe.photoUrl} alt="" loading="lazy" />
+              ) : (
+                <span className={css.emptyThumb} />
+              )}
+              <span className={css.number}>{numberOf(recipe)}</span>
+              <span className={css.rowName}>{recipe.name}</span>
+              <span className={css.rowLook}>{recipe.look}</span>
             </button>
-          </div>
-        </>
-      )}
-    </div>
-  ) : style.menu === 'swipe' ? (
-    <ul className={css.swipe}>
-      {visible.map((recipe, index) => (
-        <li key={recipe.id} className={css.swipeItem}>
-          <button
-            type="button"
-            className={css.card}
-            data-recipe={recipe.id}
-            onClick={() => pick(recipe.id)}
-          >
-            {recipe.photoUrl ? (
-              <img className={css.thumb} src={recipe.photoUrl} alt="" loading="lazy" />
-            ) : (
-              <span className={css.emptyThumb} />
-            )}
-            <span className={css.number}>{String(index + 1).padStart(2, '0')}</span>
-            <span className={css.rowName}>{recipe.name}</span>
-            <span className={css.rowLook}>{recipe.look}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <ul className={css.list}>
-      {visible.map((recipe, index) => (
-        <li key={recipe.id}>
-          <button
-            type="button"
-            className={css.row}
-            data-recipe={recipe.id}
-            onClick={() => pick(recipe.id)}
-          >
-            {rowBody(recipe, index)}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <ul className={css.list}>
+        {onPage.map(recipe => (
+          <li key={recipe.id}>
+            <button type="button" className={css.row} onClick={() => goTo(recipe.id)}>
+              <span className={css.number}>{numberOf(recipe)}</span>
+              <span className={css.rowName}>{recipe.name}</span>
+              <span className={css.rowLook}>{recipe.look}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
 
   return (
     <div className={`${css.root} ${css.spacing[style.spacing]}`} style={rootStyle}>
@@ -279,37 +223,79 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
           </header>
         )}
 
-        {visible.length > 0 ? (
+        {onPage.length > 0 ? (
           <nav className={css.menu} aria-label="Recipes">
-            {!picked && <h2 className={css.menuTitle}>Recipes</h2>}
+            <h2 className={css.menuTitle}>Recipes</h2>
             {menu}
           </nav>
         ) : (
-          <p className={css.empty}>No recipes on the profile yet.</p>
+          <p className={css.empty}>Nothing on the profile yet.</p>
         )}
 
-        {picked && ownPhotos.length > 0 && (
-          <section className={css.wall} aria-label={`Shot with ${picked.name}`} key={picked.id}>
-            <Rows rows={wallRows(ownPhotos, perRow)} onRatio={onRatio} />
-          </section>
-        )}
-
-        {before.length > 0 && (
-          <section className={css.wall} aria-label="Photos">
-            <Rows rows={before} onRatio={onRatio} />
-          </section>
-        )}
-
-        {!picked && style.middle.trim() && <p className={lineClass}>{style.middle}</p>}
-
-        {after.length > 0 && (
-          <section className={css.wall} aria-label={picked ? 'Other photos' : 'More photos'}>
-            {picked && <h2 className={css.wallTitle}>Other photos</h2>}
-            <Rows rows={after} onRatio={onRatio} />
-          </section>
-        )}
-
-        {style.closing.trim() && <p className={`${lineClass} ${css.closing}`}>{style.closing}</p>}
+        {sections.map(section => {
+          if (section.kind === 'text') {
+            const scale = { [nameOf(css.lineScale)]: String(LINE_SCALE[section.block.size]) };
+            return (
+              <p key={section.block.id} className={css.line[style.lineType]} style={scale}>
+                {section.block.text}
+              </p>
+            );
+          }
+          if (section.kind === 'photos') {
+            return (
+              <section key={section.recipes[0]?.id} className={css.wall} aria-label="Photos">
+                <Rows rows={wallRows(section.recipes.map(toItem), perRow)} onRatio={onRatio} />
+              </section>
+            );
+          }
+          const { recipe } = section;
+          return (
+            <section
+              key={recipe.id}
+              className={css.recipeBlock}
+              data-block={recipe.id}
+              tabIndex={-1}
+              aria-labelledby={`profile-${recipe.id}`}
+            >
+              {recipe.photoUrl && (
+                <img
+                  className={css.blockPhoto}
+                  src={recipe.photoUrl}
+                  alt={`Shot with ${recipe.name}`}
+                  loading="lazy"
+                />
+              )}
+              <div className={css.blockBody}>
+                <h2 id={`profile-${recipe.id}`} className={css.blockTitle}>
+                  <span className={css.number}>{numberOf(recipe)}</span>
+                  <span className={css.rowName}>{recipe.name}</span>
+                  <span className={css.rowLook}>{recipe.look}</span>
+                </h2>
+                {recipe.lines.length > 0 && (
+                  <>
+                    <dl className={css.settings} aria-label={`${recipe.name} settings`}>
+                      {recipe.lines.map(line => (
+                        <div key={line.label} className={css.settingRow}>
+                          <dt className={css.settingLabel}>{line.label}</dt>
+                          <dd className={css.settingValue}>{line.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className={css.actions}>
+                      <button
+                        type="button"
+                        className={css.action}
+                        onClick={() => void copy(recipe)}
+                      >
+                        {copied === recipe.id ? 'Copied' : 'Copy settings'}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </div>
   );

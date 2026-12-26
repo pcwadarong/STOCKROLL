@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   cleanInstagram,
-  inProfileOrder,
-  moveInOrder,
+  defaultBlocks,
   moveToIndex,
   PROFILE_ACCENT_SWATCHES,
   PROFILE_BACKGROUND_SWATCHES,
@@ -14,9 +13,12 @@ import {
   PROFILE_PHOTO_LAYOUTS,
   PROFILE_SPACINGS,
   PROFILE_TYPES,
+  type ProfileBlock,
   profileColors,
   type ProfileStyle,
-  switchId,
+  recipesOnPage,
+  recipesToImport,
+  TEXT_BLOCK_LIMIT,
 } from '@/entities/profile';
 import { RecordsGate, type SessionState, useSession } from '@/features/auth';
 import { Button } from '@/shared/ui/Button';
@@ -43,14 +45,15 @@ const PREVIEW_WIDTHS = [
   { value: 'wide', label: 'Wide' },
 ] as const;
 
-type TextKey = 'name' | 'intro' | 'middle' | 'closing';
+type TextKey = 'name' | 'intro';
 
 const TEXT_FIELDS: readonly { key: TextKey; label: string; placeholder: string }[] = [
   { key: 'name', label: 'Name', placeholder: NAME_PLACEHOLDER },
   { key: 'intro', label: 'Intro', placeholder: 'A line about what you shoot' },
-  { key: 'middle', label: 'Middle line', placeholder: 'Set between the photos' },
-  { key: 'closing', label: 'Closing line', placeholder: 'The last word on the page' },
 ];
+
+// Unique enough for a list one person edits by hand on one device.
+const newTextId = () => `text-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 type Update = (patch: Partial<ProfileStyle>) => void;
 
@@ -170,20 +173,12 @@ const WordFields = ({ style, update }: { style: ProfileStyle; update: Update }) 
           <TextFieldInput inputMode="text" placeholder={field.placeholder} />
         </TextField>
       ))}
-      <Control label="Line type" hint="For the middle and closing lines.">
+      <Control label="Text type" hint="For the text you add to the page.">
         <Segments
-          label="Line type"
+          label="Text type"
           value={style.lineType}
           options={PROFILE_TYPES}
           onChange={lineType => update({ lineType })}
-        />
-      </Control>
-      <Control label="Line size">
-        <Segments
-          label="Line size"
-          value={style.lineSize}
-          options={PROFILE_LINE_SIZES}
-          onChange={lineSize => update({ lineSize })}
         />
       </Control>
       <TextField
@@ -221,181 +216,269 @@ const LayoutFields = ({ style, update }: { style: ProfileStyle; update: Update }
           onChange={menu => update({ menu })}
         />
       </Control>
+      <Control label="Photos" hint="Photos keep their shape. Each row fills the width.">
+        <Segments
+          label="Photo layout"
+          value={style.photos}
+          options={PROFILE_PHOTO_LAYOUTS}
+          onChange={photos => update({ photos })}
+        />
+      </Control>
     </div>
   </fieldset>
 );
 
-const PhotoFields = ({
-  style,
-  update,
-  photos,
+const Arrows = ({
+  name,
+  index,
+  count,
+  move,
+}: {
+  name: string;
+  index: number;
+  count: number;
+  move: (from: number, to: number) => void;
+}) => (
+  <span className={css.recipeArrows}>
+    <Button
+      size="small"
+      aria-label={`Move ${name} up`}
+      disabled={index === 0}
+      onClick={() => move(index, index - 1)}
+    >
+      ↑
+    </Button>
+    <Button
+      size="small"
+      aria-label={`Move ${name} down`}
+      disabled={index === count - 1}
+      onClick={() => move(index, index + 1)}
+    >
+      ↓
+    </Button>
+  </span>
+);
+
+const PageFields = ({
+  blocks,
+  setBlocks,
+  recipes,
   noPhotos,
 }: {
-  style: ProfileStyle;
-  update: Update;
-  photos: readonly ProfileRecipe[];
+  blocks: readonly ProfileBlock[];
+  setBlocks: (blocks: ProfileBlock[]) => void;
+  recipes: readonly ProfileRecipe[];
   noPhotos: string;
 }) => {
-  const ordered = inProfileOrder(photos, style.photoOrder);
-  const ids = ordered.map(recipe => recipe.id);
-  const startDrag = dragToReorder((from, to) => update({ photoOrder: moveToIndex(ids, from, to) }));
+  const [importing, setImporting] = useState(false);
+  const [added, setAdded] = useState<string>();
+  const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
+  // A recipe deleted since it was put on the page has nothing to show; its block is left out.
+  const listed = blocks.filter(block => block.kind === 'text' || byId.has(block.id));
+  const left = recipesToImport(listed, recipes);
+  const anyPhoto = recipes.some(recipe => recipe.photoUrl);
+
+  // A new text block is empty, so the cursor goes straight to it.
+  useEffect(() => {
+    if (added)
+      document.querySelector<HTMLInputElement>(`[data-text-block="${added}"] input`)?.focus();
+  }, [added]);
+
+  const move = (from: number, to: number) => setBlocks(moveToIndex(listed, from, to));
+  const change = (id: string, patch: Partial<ProfileBlock>) =>
+    setBlocks(
+      listed.map(block => (block.id === id ? ({ ...block, ...patch } as ProfileBlock) : block)),
+    );
+  const remove = (id: string) => setBlocks(listed.filter(block => block.id !== id));
+  const startDrag = dragToReorder(move);
+  const addText = () => {
+    const id = newTextId();
+    setBlocks([...listed, { kind: 'text', id, text: '', size: 'm' }]);
+    setAdded(id);
+  };
+
   return (
     <fieldset className={bench.group}>
-      <legend className={bench.legend}>Photos</legend>
-      <div className={controls}>
-        <Control label="Layout" hint="Photos keep their shape. Each row fills the width.">
-          <Segments
-            label="Photo layout"
-            value={style.photos}
-            options={PROFILE_PHOTO_LAYOUTS}
-            onChange={layout => update({ photos: layout })}
-          />
-        </Control>
-      </div>
-      {ordered.length === 0 ? (
-        noPhotos && <p className={css.note}>{noPhotos}</p>
-      ) : (
+      <legend className={bench.legend}>Page</legend>
+      <p className={css.note}>
+        Top to bottom, as the page reads. Settings stay hidden unless you tick Show settings.
+      </p>
+      {!anyPhoto && noPhotos && <p className={css.note}>{noPhotos}</p>}
+      {listed.length > 0 && (
         <ol className={css.recipes}>
-          {ordered.map((recipe, index) => {
-            const onWall = !style.hiddenPhotos.includes(recipe.id);
+          {listed.map((block, index) => {
+            if (block.kind === 'text') {
+              return (
+                <li
+                  key={block.id}
+                  className={`${css.recipe} ${css.photoRow}`}
+                  data-text-block={block.id}
+                >
+                  <span className={css.grip} aria-hidden onPointerDown={startDrag}>
+                    ⠿
+                  </span>
+                  <span className={css.textMark} aria-hidden>
+                    T
+                  </span>
+                  <span className={css.photoBody}>
+                    <TextField
+                      size="medium"
+                      label="Text"
+                      maxGraphemeCount={TEXT_BLOCK_LIMIT}
+                      value={block.text}
+                      onValueChange={({ value }) => change(block.id, { text: value })}
+                    >
+                      <TextFieldInput inputMode="text" placeholder="Words between the photos" />
+                    </TextField>
+                    <span className={css.blockTools}>
+                      <Segments
+                        label="Text size"
+                        value={block.size}
+                        options={PROFILE_LINE_SIZES}
+                        onChange={size => change(block.id, { size })}
+                      />
+                      <Button
+                        variant="plain"
+                        aria-label={`Remove the text ${block.text || 'block'}`}
+                        onClick={() => remove(block.id)}
+                      >
+                        Remove
+                      </Button>
+                    </span>
+                  </span>
+                  <Arrows
+                    name={`the text ${block.text || 'block'}`}
+                    index={index}
+                    count={listed.length}
+                    move={move}
+                  />
+                </li>
+              );
+            }
+            const recipe = byId.get(block.id)!;
+            const hidden = block.show === 'photo' && !recipe.photoUrl;
+            const bare = block.show === 'settings' && recipe.lines.length === 0;
             return (
-              <li key={recipe.id} className={`${css.recipe} ${css.photoRow}`}>
+              <li key={block.id} className={`${css.recipe} ${css.photoRow}`}>
                 <span className={css.grip} aria-hidden onPointerDown={startDrag}>
                   ⠿
                 </span>
-                <img
-                  className={onWall ? css.photoThumb : `${css.photoThumb} ${css.photoOff}`}
-                  src={recipe.photoUrl}
-                  alt=""
-                  loading="lazy"
-                />
-                <span className={css.photoBody}>
-                  <span className={css.recipeName}>{recipe.name}</span>
-                  <Checkbox
-                    label="On wall"
-                    checked={onWall}
-                    onCheckedChange={on =>
-                      update({ hiddenPhotos: switchId(style.hiddenPhotos, recipe.id, !on) })
-                    }
-                    inputProps={{ 'aria-label': `${recipe.name} on wall` }}
+                {recipe.photoUrl ? (
+                  <img
+                    className={hidden ? `${css.photoThumb} ${css.photoOff}` : css.photoThumb}
+                    src={recipe.photoUrl}
+                    alt=""
+                    loading="lazy"
                   />
+                ) : (
+                  <span className={css.textMark} aria-hidden />
+                )}
+                <span className={css.photoBody}>
+                  <span className={css.recipeHead}>
+                    <span className={css.recipeName}>{recipe.name}</span>
+                    <span className={css.recipeLook}>{recipe.look}</span>
+                  </span>
+                  <Checkbox
+                    label="Show settings"
+                    checked={block.show === 'settings'}
+                    onCheckedChange={on => change(block.id, { show: on ? 'settings' : 'photo' })}
+                    inputProps={{ 'aria-label': `Show settings of ${recipe.name}` }}
+                  />
+                  {hidden && (
+                    <span className={css.note}>
+                      No example photo yet. Show settings to put it on the page.
+                    </span>
+                  )}
+                  {bare && <span className={css.note}>No settings saved yet.</span>}
+                  <span className={css.blockTools}>
+                    <Button
+                      variant="plain"
+                      aria-label={`Remove ${recipe.name} from the page`}
+                      onClick={() => remove(block.id)}
+                    >
+                      Remove
+                    </Button>
+                  </span>
                 </span>
-                <span className={css.recipeArrows}>
-                  <Button
-                    size="small"
-                    aria-label={`Move the photo of ${recipe.name} up`}
-                    disabled={index === 0}
-                    onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, -1) })}
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    size="small"
-                    aria-label={`Move the photo of ${recipe.name} down`}
-                    disabled={index === ordered.length - 1}
-                    onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, 1) })}
-                  >
-                    ↓
-                  </Button>
-                </span>
+                <Arrows name={recipe.name} index={index} count={listed.length} move={move} />
               </li>
             );
           })}
         </ol>
       )}
-    </fieldset>
-  );
-};
-
-const RecipeFields = ({
-  style,
-  update,
-  recipes,
-}: {
-  style: ProfileStyle;
-  update: Update;
-  recipes: readonly ProfileRecipe[];
-}) => {
-  const ids = recipes.map(recipe => recipe.id);
-  const startDrag = dragToReorder((from, to) => update({ order: moveToIndex(ids, from, to) }));
-  return (
-    <fieldset className={bench.group}>
-      <legend className={bench.legend}>Recipes</legend>
-      <p className={css.note}>Settings stay hidden until you show them.</p>
-      <ol className={css.recipes}>
-        {recipes.map((recipe, index) => {
-          const shown = !style.hidden.includes(recipe.id);
-          const settings = style.shownSettings.includes(recipe.id);
-          return (
-            <li key={recipe.id} className={`${css.recipe} ${css.recipeRow}`}>
-              <span className={css.grip} aria-hidden onPointerDown={startDrag}>
-                ⠿
-              </span>
-              <span className={css.photoBody}>
-                <span className={css.recipeHead}>
-                  <span className={css.recipeNumber}>{String(index + 1).padStart(2, '0')}</span>
-                  <span className={css.recipeName}>{recipe.name}</span>
-                  <span className={css.recipeLook}>{recipe.look}</span>
-                </span>
-                <span className={css.recipeChecks}>
-                  <Checkbox
-                    label="On profile"
-                    checked={shown}
-                    onCheckedChange={on =>
-                      update({ hidden: switchId(style.hidden, recipe.id, !on) })
+      <div className={css.addBar}>
+        <Button
+          size="small"
+          aria-expanded={importing}
+          aria-controls="profile-import"
+          onClick={() => setImporting(open => !open)}
+        >
+          Import recipe
+        </Button>
+        <Button size="small" onClick={addText}>
+          Add text
+        </Button>
+      </div>
+      {importing && (
+        <div id="profile-import" className={css.importList}>
+          {recipes.length === 0 ? (
+            <p className={css.note}>Make a recipe first, then bring it in here.</p>
+          ) : left.length === 0 ? (
+            <p className={css.note}>Every recipe is on the page.</p>
+          ) : (
+            <ul className={css.recipes}>
+              {left.map(recipe => (
+                <li key={recipe.id} className={`${css.recipe} ${css.importRow}`}>
+                  {recipe.photoUrl ? (
+                    <img className={css.photoThumb} src={recipe.photoUrl} alt="" loading="lazy" />
+                  ) : (
+                    <span className={css.textMark} aria-hidden />
+                  )}
+                  <span className={css.recipeHead}>
+                    <span className={css.recipeName}>{recipe.name}</span>
+                    <span className={css.recipeLook}>{recipe.look}</span>
+                  </span>
+                  <Button
+                    size="small"
+                    aria-label={`Add ${recipe.name}`}
+                    onClick={() =>
+                      setBlocks([
+                        ...listed,
+                        {
+                          kind: 'recipe',
+                          id: recipe.id,
+                          show: recipe.photoUrl ? 'photo' : 'settings',
+                        },
+                      ])
                     }
-                    inputProps={{ 'aria-label': `${recipe.name} on profile` }}
-                  />
-                  <Checkbox
-                    label="Show settings"
-                    checked={shown && settings}
-                    disabled={!shown || recipe.lines.length === 0}
-                    onCheckedChange={on =>
-                      update({ shownSettings: switchId(style.shownSettings, recipe.id, on) })
-                    }
-                    inputProps={{ 'aria-label': `Show settings of ${recipe.name}` }}
-                  />
-                </span>
-              </span>
-              <span className={css.recipeArrows}>
-                <Button
-                  size="small"
-                  aria-label={`Move ${recipe.name} up`}
-                  disabled={index === 0}
-                  onClick={() => update({ order: moveInOrder(ids, recipe.id, -1) })}
-                >
-                  ↑
-                </Button>
-                <Button
-                  size="small"
-                  aria-label={`Move ${recipe.name} down`}
-                  disabled={index === recipes.length - 1}
-                  onClick={() => update({ order: moveInOrder(ids, recipe.id, 1) })}
-                >
-                  ↓
-                </Button>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+                  >
+                    Add
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </fieldset>
   );
 };
 
 /**
  * Setting up the profile: the profile on the left as it will look, and on the right its look,
- * words, layout and which recipes it shows in what order. Every change is kept as it is made,
- * so leaving the screen keeps it.
+ * words, layout and the page's blocks top to bottom. Every change is kept as it is made, so
+ * leaving the screen keeps it.
  */
 export const ProfileEditPage = () => {
   const { style, update } = useProfileStyle();
-  const { recipes, ready, failed } = useProfileRecipes(style.order);
+  const { recipes, ready, failed } = useProfileRecipes();
   const folded = useFoldedStage();
   const noPhotos = NO_PHOTOS[useSession().state.status];
   const [width, setWidth] = useState<'phone' | 'wide'>('phone');
-  // Photos of recipes on the profile. A recipe left off takes its photo with it.
-  const covers = recipes.filter(recipe => recipe.photoUrl && !style.hidden.includes(recipe.id));
+  // Until the user changes the page it holds every recipe with a photo; the first change keeps it.
+  const blocks = style.blocks ?? defaultBlocks(recipes);
+  // Photos of recipes on the page. A recipe taken off takes its photo with it.
+  const covers = recipesOnPage(blocks, recipes).filter(recipe => recipe.photoUrl);
 
   return (
     <div className={bench.page}>
@@ -431,9 +514,13 @@ export const ProfileEditPage = () => {
           <WordFields style={style} update={update} />
           <LayoutFields style={style} update={update} />
           {ready && (
-            <PhotoFields style={style} update={update} photos={covers} noPhotos={noPhotos} />
+            <PageFields
+              blocks={blocks}
+              setBlocks={next => update({ blocks: next })}
+              recipes={recipes}
+              noPhotos={noPhotos}
+            />
           )}
-          {ready && <RecipeFields style={style} update={update} recipes={recipes} />}
           <div className={bench.actions}>
             <Button variant="primary" className={bench.action} to="/profile">
               Done

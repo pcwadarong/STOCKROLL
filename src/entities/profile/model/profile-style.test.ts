@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { TEXT_BLOCK_LIMIT } from './profile-blocks';
 import {
   cleanInstagram,
   DEFAULT_PROFILE_STYLE,
-  inProfileOrder,
-  moveInOrder,
   moveToIndex,
   parseProfileStyle,
   PROFILE_LIMITS,
   profileColors,
-  switchId,
-  wallPhotos,
 } from './profile-style';
 
 describe('parseProfileStyle', () => {
@@ -27,25 +24,22 @@ describe('parseProfileStyle', () => {
       cover: 'r2',
       name: 'Chaewon',
       intro: 'Film and a small camera.',
-      middle: 'Winter, mostly by the water',
-      closing: 'Thanks for looking.',
       lineType: 'plain',
-      lineSize: 'l',
       spacing: 'wide',
       photos: 'single',
       menu: 'swipe',
-      order: ['r2', 'r1'],
-      hidden: ['r3'],
-      shownSettings: ['r1'],
-      photoOrder: ['r1', 'r2'],
-      hiddenPhotos: ['r4'],
+      blocks: [
+        { kind: 'recipe', id: 'r2', show: 'settings' },
+        { kind: 'text', id: 't1', text: 'Winter, mostly by the water', size: 'l' },
+        { kind: 'recipe', id: 'r1', show: 'photo' },
+      ],
       instagram: 'chaewon.film',
     };
     expect(parseProfileStyle(stored)).toEqual(stored);
   });
 
   it('when a field is not recognized, it must fall back for that field only', () => {
-    const parsed = parseProfileStyle({ background: 'red', menu: 'grid', name: 'Haru', order: 3 });
+    const parsed = parseProfileStyle({ background: 'red', menu: 'grid', name: 'Haru', blocks: 3 });
     expect(parsed).toEqual({ ...DEFAULT_PROFILE_STYLE, name: 'Haru' });
   });
 
@@ -60,8 +54,34 @@ describe('parseProfileStyle', () => {
     expect(parseProfileStyle({ name: `${name}b` }).name).toBe(name);
   });
 
-  it('when a list of ids holds repeats or non-text, it must keep each id once', () => {
-    expect(parseProfileStyle({ order: ['a', 'a', 2, '', 'b'] }).order).toEqual(['a', 'b']);
+  it('when the page was never set up, it must leave the blocks unset', () => {
+    expect(parseProfileStyle({ name: 'Haru' }).blocks).toBeNull();
+  });
+
+  it('when blocks repeat an id or are not whole, it must keep each whole block once', () => {
+    const blocks = parseProfileStyle({
+      blocks: [
+        { kind: 'recipe', id: 'a', show: 'photo' },
+        { kind: 'recipe', id: 'a', show: 'settings' },
+        { kind: 'recipe', show: 'photo' },
+        { kind: 'video', id: 'v' },
+        'b',
+      ],
+    }).blocks;
+    expect(blocks).toEqual([{ kind: 'recipe', id: 'a', show: 'photo' }]);
+  });
+
+  it('when a block holds an unknown choice or long text, it must fall back and cut', () => {
+    const blocks = parseProfileStyle({
+      blocks: [
+        { kind: 'recipe', id: 'a', show: 'everything' },
+        { kind: 'text', id: 't', text: 'a'.repeat(500), size: 'xl' },
+      ],
+    }).blocks;
+    expect(blocks).toEqual([
+      { kind: 'recipe', id: 'a', show: 'photo' },
+      { kind: 'text', id: 't', text: 'a'.repeat(TEXT_BLOCK_LIMIT), size: 'm' },
+    ]);
   });
 });
 
@@ -96,52 +116,6 @@ describe('profileColors', () => {
   });
 });
 
-describe('inProfileOrder', () => {
-  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
-
-  it('when ids are in the order, it must put them first in that order', () => {
-    expect(inProfileOrder(items, ['c', 'a']).map(item => item.id)).toEqual(['c', 'a', 'b', 'd']);
-  });
-
-  it('when the order names an id that no longer exists, it must skip it', () => {
-    expect(inProfileOrder(items, ['x', 'd']).map(item => item.id)).toEqual(['d', 'a', 'b', 'c']);
-  });
-});
-
-describe('moveInOrder', () => {
-  it('when an item moves up, it must swap places with the one above', () => {
-    expect(moveInOrder(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
-  });
-
-  it('when the item is already first, it must leave the order as it is', () => {
-    expect(moveInOrder(['a', 'b'], 'a', -1)).toEqual(['a', 'b']);
-  });
-});
-
-describe('switchId', () => {
-  it('when switched on twice, it must hold the id once', () => {
-    expect(switchId(switchId([], 'a', true), 'a', true)).toEqual(['a']);
-  });
-
-  it('when switched off, it must take the id out', () => {
-    expect(switchId(['a', 'b'], 'a', false)).toEqual(['b']);
-  });
-});
-
-describe('wallPhotos', () => {
-  const photos = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-
-  it('when photos have their own order, it must follow it apart from the recipe order', () => {
-    const style = { photoOrder: ['c', 'a'], hiddenPhotos: [] };
-    expect(wallPhotos(photos, style).map(photo => photo.id)).toEqual(['c', 'a', 'b']);
-  });
-
-  it('when a photo is left off, it must skip it and keep the rest in order', () => {
-    const style = { photoOrder: ['c'], hiddenPhotos: ['a'] };
-    expect(wallPhotos(photos, style).map(photo => photo.id)).toEqual(['c', 'b']);
-  });
-});
-
 describe('moveToIndex', () => {
   it('when an item is dragged down, it must land at the new place and the rest close up', () => {
     expect(moveToIndex(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd']);
@@ -149,6 +123,10 @@ describe('moveToIndex', () => {
 
   it('when an item is dragged up, it must land before the item that was there', () => {
     expect(moveToIndex(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['a', 'd', 'b', 'c']);
+  });
+
+  it('when an item moves one step up, it must swap places with the one above', () => {
+    expect(moveToIndex(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b']);
   });
 
   it('when an index is out of range, it must leave the order as it is', () => {

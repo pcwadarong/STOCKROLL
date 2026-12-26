@@ -51,7 +51,7 @@ export const coverImage = style({
   objectFit: 'cover',
 });
 
-// One recipe per row: its name, then moving it and what it shows.
+// One block per row: its handle, its picture, what it shows, then moving it.
 export const recipes = style({ display: 'grid', margin: 0, padding: 0, listStyle: 'none' });
 
 export const recipe = style({
@@ -85,7 +85,7 @@ export const recipeName = style({ fontWeight: vars.$fontWeight.bold, overflowWra
 
 export const recipeLook = style([labelText, { color: vars.$color.fg.neutralSubtle }]);
 
-// A photo row: the photo small on the left, its recipe and tools beside it.
+// A block row: the photo small on the left, its recipe and tools beside it.
 export const photoRow = style({
   gridTemplateColumns: 'auto 3.5rem minmax(0, 1fr) auto',
   alignItems: 'center',
@@ -101,16 +101,10 @@ export const photoThumb = style({
   transition: 'opacity 150ms ease',
 });
 
-// Off the wall: faded, so the list still shows where it would go.
+// Not shown on the page: faded, so the list still shows where it would go.
 export const photoOff = style({ opacity: 0.35 });
 
 export const photoBody = style({ display: 'grid', gap: vars.$dimension.x2, minWidth: 0 });
-
-export const recipeRow = style({
-  gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-  alignItems: 'center',
-  columnGap: vars.$dimension.x2,
-});
 
 // The handle a row is dragged by. Wide enough for a thumb, and it keeps the page from scrolling
 // while it is held.
@@ -127,13 +121,43 @@ export const grip = style({
   selectors: { '[data-dragging] > &': { cursor: 'grabbing' } },
 });
 
-// What a recipe shows, on a line of its own so the two choices read together.
-export const recipeChecks = style({
+// Stands in for a photo: a text block, or a recipe without one.
+export const textMark = style([
+  labelText,
+  {
+    display: 'grid',
+    placeItems: 'center',
+    width: '100%',
+    aspectRatio: '1',
+    borderRadius: vars.$radius.r1,
+    border: `1px solid ${vars.$color.stroke.neutralWeak}`,
+    color: vars.$color.fg.neutralSubtle,
+  },
+]);
+
+// The size and removing, after what a block holds.
+export const blockTools = style({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: vars.$dimension.x3,
+});
+
+export const addBar = style({ display: 'flex', flexWrap: 'wrap', gap: vars.$dimension.x2 });
+
+// Recipes that can still come onto the page, under the button that opened them.
+export const importList = style({
+  display: 'grid',
   gap: vars.$dimension.x2,
-  columnGap: vars.$dimension.x5,
+  paddingTop: vars.$dimension.x2,
+  borderTop: `1px solid ${vars.$color.stroke.neutralSubtle}`,
+});
+
+export const importRow = style({
+  gridTemplateColumns: '3.5rem minmax(0, 1fr) auto',
+  alignItems: 'center',
+  columnGap: vars.$dimension.x3,
 });
 
 // Moving a recipe, one button over the other at the row's end.
