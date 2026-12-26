@@ -6,6 +6,7 @@ import {
   UNKNOWN_RATIO,
   type WallBlock,
   wallBlocks,
+  wallPhotos,
 } from '@/entities/profile';
 import { formatRecipeText } from '@/entities/recipe';
 
@@ -139,9 +140,12 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
   const columns = style.photos === 'single' ? 1 : width >= WIDE_PX ? 3 : 2;
 
   const withPhoto = visible.filter(recipe => recipe.photoUrl);
+  const onWall = wallPhotos(withPhoto, style);
+  // A photo picked to open the page is used even when it is off the wall; otherwise the first
+  // photo on the wall opens it.
   const coverRecipe =
     style.opening === 'photo'
-      ? (withPhoto.find(recipe => recipe.id === style.cover) ?? withPhoto[0])
+      ? (withPhoto.find(recipe => recipe.id === style.cover) ?? onWall[0])
       : undefined;
 
   const toItem = (recipe: ProfileRecipe): WallItem => ({
@@ -152,8 +156,8 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
   const onRatio = (id: string, ratio: number) =>
     setRatios(current => (current[id] === ratio ? current : { ...current, [id]: ratio }));
 
-  const ownPhotos = picked?.photoUrl ? [toItem(picked)] : [];
-  const others = withPhoto.filter(recipe => recipe.id !== picked?.id).map(toItem);
+  const ownPhotos = picked && onWall.includes(picked) ? [toItem(picked)] : [];
+  const others = onWall.filter(recipe => recipe.id !== picked?.id).map(toItem);
   // Only a middle line parts the wall: each part starts its columns over, which would leave a gap
   // with nothing in it.
   const split = style.middle.trim() ? PHOTOS_BEFORE_LINE : others.length;

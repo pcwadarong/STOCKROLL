@@ -75,3 +75,24 @@ export const recipeName = style({ fontWeight: vars.$fontWeight.bold, overflowWra
 export const recipeLook = style([labelText, { color: vars.$color.fg.neutralSubtle }]);
 
 export const recipeTools = style({ display: 'flex', flexWrap: 'wrap', gap: vars.$dimension.x2 });
+
+// A photo row: the photo small on the left, its recipe and tools beside it.
+export const photoRow = style({
+  gridTemplateColumns: '3.5rem minmax(0, 1fr)',
+  alignItems: 'center',
+  columnGap: vars.$dimension.x3,
+});
+
+export const photoThumb = style({
+  display: 'block',
+  width: '100%',
+  aspectRatio: '1',
+  objectFit: 'cover',
+  borderRadius: vars.$radius.r1,
+  transition: 'opacity 150ms ease',
+});
+
+// Off the wall: faded, so the list still shows where it would go.
+export const photoOff = style({ opacity: 0.35 });
+
+export const photoBody = style({ display: 'grid', gap: vars.$dimension.x2, minWidth: 0 });

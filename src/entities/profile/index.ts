@@ -16,6 +16,7 @@ export {
   profileColors,
   type ProfileStyle,
   switchId,
+  wallPhotos,
 } from './model/profile-style';
 export {
   UNKNOWN_RATIO,

@@ -42,6 +42,13 @@ export type ProfileStyle = {
   hidden: string[];
   /** Recipes whose settings are shown. Settings stay private unless the user opens them up. */
   shownSettings: string[];
+  /**
+   * Photos in the order the user set, by the id of the recipe they belong to. Kept apart from
+   * `order`, so the wall can run in another order than the menu.
+   */
+  photoOrder: string[];
+  /** Photos left off the wall, by recipe id. The recipe itself stays on the profile. */
+  hiddenPhotos: string[];
   /** Instagram user name without the `@`. Empty shows no link. */
   instagram: string;
 };
@@ -112,6 +119,8 @@ export const DEFAULT_PROFILE_STYLE: ProfileStyle = {
   order: [],
   hidden: [],
   shownSettings: [],
+  photoOrder: [],
+  hiddenPhotos: [],
   instagram: '',
 };
 
@@ -178,6 +187,8 @@ export const parseProfileStyle = (stored: unknown): ProfileStyle => {
     order: idsOf(raw.order),
     hidden: idsOf(raw.hidden),
     shownSettings: idsOf(raw.shownSettings),
+    photoOrder: idsOf(raw.photoOrder),
+    hiddenPhotos: idsOf(raw.hiddenPhotos),
     instagram: typeof raw.instagram === 'string' ? cleanInstagram(raw.instagram) : '',
   };
 };
@@ -269,3 +280,16 @@ export const moveInOrder = (shown: readonly string[], id: string, step: -1 | 1) 
  */
 export const switchId = (ids: readonly string[], id: string, on: boolean) =>
   on ? [...new Set([...ids, id])] : ids.filter(item => item !== id);
+
+/**
+ * Picks the photos that go on the wall, in the order the user set for photos. Photos the user
+ * left off are skipped; photos never moved follow in the order they came in.
+ * @param photos the photos that could go on the wall, each with the id of its recipe
+ * @param style the profile style, for the photo order and the photos left off
+ * @returns a new array in wall order
+ */
+export const wallPhotos = <T extends { id: string }>(
+  photos: readonly T[],
+  style: Pick<ProfileStyle, 'photoOrder' | 'hiddenPhotos'>,
+) =>
+  inProfileOrder(photos, style.photoOrder).filter(photo => !style.hiddenPhotos.includes(photo.id));

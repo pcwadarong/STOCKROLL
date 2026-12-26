@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import {
   cleanInstagram,
+  inProfileOrder,
   moveInOrder,
   PROFILE_ACCENT_SWATCHES,
   PROFILE_BACKGROUND_SWATCHES,
@@ -196,14 +197,6 @@ const LayoutFields = ({ style, update }: { style: ProfileStyle; update: Update }
           onChange={spacing => update({ spacing })}
         />
       </Control>
-      <Control label="Photos" hint="Panoramas run across the full width.">
-        <Segments
-          label="Photos"
-          value={style.photos}
-          options={PROFILE_PHOTO_LAYOUTS}
-          onChange={photos => update({ photos })}
-        />
-      </Control>
       <Control label="Recipe menu">
         <Segments
           label="Recipe menu"
@@ -215,6 +208,84 @@ const LayoutFields = ({ style, update }: { style: ProfileStyle; update: Update }
     </div>
   </fieldset>
 );
+
+const PhotoFields = ({
+  style,
+  update,
+  photos,
+}: {
+  style: ProfileStyle;
+  update: Update;
+  photos: readonly ProfileRecipe[];
+}) => {
+  const ordered = inProfileOrder(photos, style.photoOrder);
+  const ids = ordered.map(recipe => recipe.id);
+  return (
+    <fieldset className={bench.group}>
+      <legend className={bench.legend}>Photos</legend>
+      <div className={controls}>
+        <Control label="Layout" hint="Panoramas run across the full width.">
+          <Segments
+            label="Photo layout"
+            value={style.photos}
+            options={PROFILE_PHOTO_LAYOUTS}
+            onChange={layout => update({ photos: layout })}
+          />
+        </Control>
+      </div>
+      {ordered.length === 0 ? (
+        <p className={css.note}>Add an example photo to a recipe to put it on the wall.</p>
+      ) : (
+        <ol className={css.recipes}>
+          {ordered.map((recipe, index) => {
+            const onWall = !style.hiddenPhotos.includes(recipe.id);
+            return (
+              <li key={recipe.id} className={`${css.recipe} ${css.photoRow}`}>
+                <img
+                  className={onWall ? css.photoThumb : `${css.photoThumb} ${css.photoOff}`}
+                  src={recipe.photoUrl}
+                  alt=""
+                  loading="lazy"
+                />
+                <span className={css.photoBody}>
+                  <span className={css.recipeName}>{recipe.name}</span>
+                  <span className={css.recipeTools}>
+                    <Button
+                      size="small"
+                      aria-label={`Move the photo of ${recipe.name} up`}
+                      disabled={index === 0}
+                      onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, -1) })}
+                    >
+                      ↑
+                    </Button>
+                    <Button
+                      size="small"
+                      aria-label={`Move the photo of ${recipe.name} down`}
+                      disabled={index === ordered.length - 1}
+                      onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, 1) })}
+                    >
+                      ↓
+                    </Button>
+                    <Button
+                      size="small"
+                      pressed={onWall}
+                      aria-label={`Show the photo of ${recipe.name} on the wall`}
+                      onClick={() =>
+                        update({ hiddenPhotos: switchId(style.hiddenPhotos, recipe.id, onWall) })
+                      }
+                    >
+                      On wall
+                    </Button>
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </fieldset>
+  );
+};
 
 const RecipeFields = ({
   style,
@@ -296,6 +367,7 @@ export const ProfileEditPage = () => {
   const { recipes, ready, failed } = useProfileRecipes(style.order);
   const folded = useFoldedStage();
   const [width, setWidth] = useState<'phone' | 'wide'>('phone');
+  // Photos of recipes on the profile. A recipe left off takes its photo with it.
   const covers = recipes.filter(recipe => recipe.photoUrl && !style.hidden.includes(recipe.id));
 
   return (
@@ -331,6 +403,7 @@ export const ProfileEditPage = () => {
           <LookFields style={style} update={update} covers={covers} />
           <WordFields style={style} update={update} />
           <LayoutFields style={style} update={update} />
+          {ready && <PhotoFields style={style} update={update} photos={covers} />}
           {ready && <RecipeFields style={style} update={update} recipes={recipes} />}
           <div className={bench.actions}>
             <Button variant="primary" className={bench.action} to="/profile">

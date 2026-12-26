@@ -9,6 +9,7 @@ import {
   PROFILE_LIMITS,
   profileColors,
   switchId,
+  wallPhotos,
 } from './profile-style';
 
 describe('parseProfileStyle', () => {
@@ -35,6 +36,8 @@ describe('parseProfileStyle', () => {
       order: ['r2', 'r1'],
       hidden: ['r3'],
       shownSettings: ['r1'],
+      photoOrder: ['r1', 'r2'],
+      hiddenPhotos: ['r4'],
       instagram: 'chaewon.film',
     };
     expect(parseProfileStyle(stored)).toEqual(stored);
@@ -121,5 +124,19 @@ describe('switchId', () => {
 
   it('when switched off, it must take the id out', () => {
     expect(switchId(['a', 'b'], 'a', false)).toEqual(['b']);
+  });
+});
+
+describe('wallPhotos', () => {
+  const photos = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  it('when photos have their own order, it must follow it apart from the recipe order', () => {
+    const style = { photoOrder: ['c', 'a'], hiddenPhotos: [] };
+    expect(wallPhotos(photos, style).map(photo => photo.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('when a photo is left off, it must skip it and keep the rest in order', () => {
+    const style = { photoOrder: ['c'], hiddenPhotos: ['a'] };
+    expect(wallPhotos(photos, style).map(photo => photo.id)).toEqual(['c', 'b']);
   });
 });
