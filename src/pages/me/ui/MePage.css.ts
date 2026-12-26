@@ -8,3 +8,5 @@ export const legal = style([
   labelText,
   { display: 'grid', gap: vars.$dimension.x3, color: vars.$color.fg.neutralMuted },
 ]);
+
+export const note = style({ margin: 0, color: vars.$color.fg.neutralSubtle });

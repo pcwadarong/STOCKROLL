@@ -18,6 +18,7 @@ import {
   StripListPage,
 } from '@/pages/library';
 import { MePage } from '@/pages/me';
+import { ProfileEditPage, ProfilePage } from '@/pages/profile';
 
 // A reload would drop the photos open in the editor, so the update waits for them.
 const Updates = () => <AppUpdate holdReload={useHasOpenPhotos()} />;
@@ -41,6 +42,8 @@ const Screens = () => (
     <Route path="/recipes/:id/edit" element={<RecipeEditPage />} />
     <Route path="/recipes/:id/card" element={<RecipeCardPage />} />
     <Route path="/me" element={<MePage />} />
+    <Route path="/profile" element={<ProfilePage />} />
+    <Route path="/profile/edit" element={<ProfileEditPage />} />
     <Route path="/privacy" element={<PrivacyPage />} />
     <Route path="/terms" element={<TermsPage />} />
     <Route path="*" element={<Navigate to="/" replace />} />
