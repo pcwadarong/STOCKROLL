@@ -23,6 +23,9 @@ export const dragToReorder =
     const dragged = handle.closest('li');
     const list = dragged?.parentElement;
     if (!dragged || !list || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    // One drag per list: a second finger on a handle would otherwise start a drag of its own.
+    if (list.querySelector('[data-dragging]')) return;
+    const pointer = event.pointerId;
     const rows = [...list.children] as HTMLElement[];
     const index = rows.indexOf(dragged);
     event.preventDefault();
@@ -35,6 +38,10 @@ export const dragToReorder =
     const step = (boxes[index]?.height ?? 0) + rowGap(list);
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const startY = event.clientY;
+    // Where the list sat at the start. Scrolling mid-drag moves the rows under a still pointer,
+    // so the offset is measured against the list, in the same terms as `boxes`.
+    const startTop = list.getBoundingClientRect().top;
+    let lastY = startY;
     let to = index;
 
     dragged.dataset.dragging = '';
@@ -42,8 +49,9 @@ export const dragToReorder =
       if (row !== dragged) row.style.transition = still ? 'none' : SHIFT;
     });
 
-    const move = (moved: PointerEvent) => {
-      const offset = clampDrag(boxes, index, moved.clientY - startY);
+    const place = () => {
+      const scrolled = list.getBoundingClientRect().top - startTop;
+      const offset = clampDrag(boxes, index, lastY - startY - scrolled);
       dragged.style.transform = `translateY(${offset}px)`;
       to = dropIndex(boxes, index, offset);
       rows.forEach((row, at) => {
@@ -52,11 +60,18 @@ export const dragToReorder =
         row.style.transform = shift ? `translateY(${shift}px)` : '';
       });
     };
+    const move = (moved: PointerEvent) => {
+      if (moved.pointerId !== pointer) return;
+      lastY = moved.clientY;
+      place();
+    };
 
-    const end = (commit: boolean) => () => {
+    const end = (commit: boolean) => (ended: PointerEvent) => {
+      if (ended.pointerId !== pointer) return;
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', up);
       handle.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('scroll', place, true);
       delete dragged.dataset.dragging;
       // Cleared without a transition: the list redraws in the new order in the same frame, so
       // each row is already where it was shown.
@@ -73,6 +88,8 @@ export const dragToReorder =
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', up);
     handle.addEventListener('pointercancel', cancel);
+    // Capturing catches the scroll of whichever box holds the list, the page or a panel.
+    window.addEventListener('scroll', place, true);
   };
 
 const rowGap = (list: HTMLElement) => parseFloat(getComputedStyle(list).rowGap) || 0;
