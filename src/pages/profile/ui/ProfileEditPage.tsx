@@ -1,3 +1,5 @@
+import IconXmarkLine from '@karrotmarket/react-monochrome-icon/IconXmarkLine';
+import { Icon, VisuallyHidden } from '@seed-design/react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -228,37 +230,6 @@ const LayoutFields = ({ style, update }: { style: ProfileStyle; update: Update }
   </fieldset>
 );
 
-const Arrows = ({
-  name,
-  index,
-  count,
-  move,
-}: {
-  name: string;
-  index: number;
-  count: number;
-  move: (from: number, to: number) => void;
-}) => (
-  <span className={css.recipeArrows}>
-    <Button
-      size="small"
-      aria-label={`Move ${name} up`}
-      disabled={index === 0}
-      onClick={() => move(index, index - 1)}
-    >
-      ↑
-    </Button>
-    <Button
-      size="small"
-      aria-label={`Move ${name} down`}
-      disabled={index === count - 1}
-      onClick={() => move(index, index + 1)}
-    >
-      ↓
-    </Button>
-  </span>
-);
-
 const PageFields = ({
   blocks,
   setBlocks,
@@ -272,6 +243,9 @@ const PageFields = ({
 }) => {
   const [importing, setImporting] = useState(false);
   const [added, setAdded] = useState<string>();
+  // The row whose handle takes focus after a keyboard move or a removal, and what to tell a
+  // screen reader about it.
+  const [moved, setMoved] = useState<{ id: string; message: string }>();
   const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
   // A recipe deleted since it was put on the page has nothing to show; its block is left out.
   const listed = blocks.filter(block => block.kind === 'text' || byId.has(block.id));
@@ -284,13 +258,55 @@ const PageFields = ({
       document.querySelector<HTMLInputElement>(`[data-text-block="${added}"] input`)?.focus();
   }, [added]);
 
+  // A moved row is put back as another node and a removed one is gone, so focus would drop to
+  // the page.
+  useEffect(() => {
+    if (moved) document.querySelector<HTMLElement>(`[data-grip="${moved.id}"]`)?.focus();
+  }, [moved]);
+
   const move = (from: number, to: number) => setBlocks(moveToIndex(listed, from, to));
   const change = (id: string, patch: Partial<ProfileBlock>) =>
     setBlocks(
       listed.map(block => (block.id === id ? ({ ...block, ...patch } as ProfileBlock) : block)),
     );
-  const remove = (id: string) => setBlocks(listed.filter(block => block.id !== id));
+  // Focus goes to the row that takes its place, or the one above when it was the last.
+  const remove = (id: string, name: string) => {
+    const at = listed.findIndex(block => block.id === id);
+    const next = listed[at + 1] ?? listed[at - 1];
+    setBlocks(listed.filter(block => block.id !== id));
+    if (next) setMoved({ id: next.id, message: `${name} removed` });
+  };
   const startDrag = dragToReorder(move);
+  const grip = (id: string, name: string, index: number) => (
+    <button
+      type="button"
+      className={css.grip}
+      data-grip={id}
+      aria-label={`Move ${name}`}
+      aria-describedby="profile-move-hint"
+      onPointerDown={startDrag}
+      onKeyDown={event => {
+        const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+        const to = index + step;
+        if (!step || to < 0 || to >= listed.length) return;
+        event.preventDefault();
+        move(index, to);
+        setMoved({ id, message: `${name}, ${to + 1} of ${listed.length}` });
+      }}
+    >
+      ⠿
+    </button>
+  );
+  const removeButton = (id: string, name: string) => (
+    <button
+      type="button"
+      className={css.remove}
+      aria-label={`Remove ${name} from the page`}
+      onClick={() => remove(id, name)}
+    >
+      <Icon svg={<IconXmarkLine />} />
+    </button>
+  );
   const addText = () => {
     const id = newTextId();
     setBlocks([...listed, { kind: 'text', id, text: '', size: 'm' }]);
@@ -304,6 +320,10 @@ const PageFields = ({
         Top to bottom, as the page reads. Settings stay hidden unless you tick Show settings.
       </p>
       {!anyPhoto && noPhotos && <p className={css.note}>{noPhotos}</p>}
+      <p id="profile-move-hint" hidden>
+        Drag to move, or use the up and down arrow keys.
+      </p>
+      <VisuallyHidden aria-live="polite">{moved?.message}</VisuallyHidden>
       {listed.length > 0 && (
         <ol className={css.recipes}>
           {listed.map((block, index) => {
@@ -314,9 +334,7 @@ const PageFields = ({
                   className={`${css.recipe} ${css.photoRow}`}
                   data-text-block={block.id}
                 >
-                  <span className={css.grip} aria-hidden onPointerDown={startDrag}>
-                    ⠿
-                  </span>
+                  {grip(block.id, `the text ${block.text || 'block'}`, index)}
                   <span className={css.textMark} aria-hidden>
                     T
                   </span>
@@ -330,28 +348,14 @@ const PageFields = ({
                     >
                       <TextFieldInput inputMode="text" placeholder="Words between the photos" />
                     </TextField>
-                    <span className={css.blockTools}>
-                      <Segments
-                        label="Text size"
-                        value={block.size}
-                        options={PROFILE_LINE_SIZES}
-                        onChange={size => change(block.id, { size })}
-                      />
-                      <Button
-                        variant="plain"
-                        aria-label={`Remove the text ${block.text || 'block'}`}
-                        onClick={() => remove(block.id)}
-                      >
-                        Remove
-                      </Button>
-                    </span>
+                    <Segments
+                      label="Text size"
+                      value={block.size}
+                      options={PROFILE_LINE_SIZES}
+                      onChange={size => change(block.id, { size })}
+                    />
                   </span>
-                  <Arrows
-                    name={`the text ${block.text || 'block'}`}
-                    index={index}
-                    count={listed.length}
-                    move={move}
-                  />
+                  {removeButton(block.id, `the text ${block.text || 'block'}`)}
                 </li>
               );
             }
@@ -360,9 +364,7 @@ const PageFields = ({
             const bare = block.show === 'settings' && recipe.lines.length === 0;
             return (
               <li key={block.id} className={`${css.recipe} ${css.photoRow}`}>
-                <span className={css.grip} aria-hidden onPointerDown={startDrag}>
-                  ⠿
-                </span>
+                {grip(block.id, recipe.name, index)}
                 {recipe.photoUrl ? (
                   <img
                     className={hidden ? `${css.photoThumb} ${css.photoOff}` : css.photoThumb}
@@ -374,10 +376,7 @@ const PageFields = ({
                   <span className={css.textMark} aria-hidden />
                 )}
                 <span className={css.photoBody}>
-                  <span className={css.recipeHead}>
-                    <span className={css.recipeName}>{recipe.name}</span>
-                    <span className={css.recipeLook}>{recipe.look}</span>
-                  </span>
+                  <span className={css.recipeName}>{recipe.name}</span>
                   <Checkbox
                     label="Show settings"
                     checked={block.show === 'settings'}
@@ -390,17 +389,8 @@ const PageFields = ({
                     </span>
                   )}
                   {bare && <span className={css.note}>No settings saved yet.</span>}
-                  <span className={css.blockTools}>
-                    <Button
-                      variant="plain"
-                      aria-label={`Remove ${recipe.name} from the page`}
-                      onClick={() => remove(block.id)}
-                    >
-                      Remove
-                    </Button>
-                  </span>
                 </span>
-                <Arrows name={recipe.name} index={index} count={listed.length} move={move} />
+                {removeButton(block.id, recipe.name)}
               </li>
             );
           })}
@@ -434,10 +424,7 @@ const PageFields = ({
                   ) : (
                     <span className={css.textMark} aria-hidden />
                   )}
-                  <span className={css.recipeHead}>
-                    <span className={css.recipeName}>{recipe.name}</span>
-                    <span className={css.recipeLook}>{recipe.look}</span>
-                  </span>
+                  <span className={css.recipeName}>{recipe.name}</span>
                   <Button
                     size="small"
                     aria-label={`Add ${recipe.name}`}

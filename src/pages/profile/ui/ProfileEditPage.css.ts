@@ -71,19 +71,7 @@ export const recipe = style({
   borderBottom: `1px solid ${vars.$color.stroke.neutralSubtle}`,
 });
 
-export const recipeHead = style({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'baseline',
-  gap: vars.$dimension.x2,
-  minWidth: 0,
-});
-
-export const recipeNumber = style([labelText, { color: vars.$color.fg.brand }]);
-
 export const recipeName = style({ fontWeight: vars.$fontWeight.bold, overflowWrap: 'anywhere' });
-
-export const recipeLook = style([labelText, { color: vars.$color.fg.neutralSubtle }]);
 
 // A block row: the photo small on the left, its recipe and tools beside it.
 export const photoRow = style({
@@ -106,19 +94,28 @@ export const photoOff = style({ opacity: 0.35 });
 
 export const photoBody = style({ display: 'grid', gap: vars.$dimension.x2, minWidth: 0 });
 
-// The handle a row is dragged by. Wide enough for a thumb, and it keeps the page from scrolling
-// while it is held.
+// The handle a row is dragged by, and moved with the arrow keys once focused. Wide enough for a
+// thumb, and it keeps the page from scrolling while it is held.
 export const grip = style({
   display: 'grid',
   placeItems: 'center',
   alignSelf: 'stretch',
   minWidth: vars.$dimension.x10,
-  color: vars.$color.fg.neutralSubtle,
+  padding: 0,
+  border: 0,
+  borderRadius: vars.$radius.r1,
+  background: 'none',
+  color: vars.$color.fg.neutralMuted,
+  font: 'inherit',
+  fontSize: vars.$fontSize.t6,
   cursor: 'grab',
   touchAction: 'none',
   userSelect: 'none',
   WebkitUserSelect: 'none',
-  selectors: { '[data-dragging] > &': { cursor: 'grabbing' } },
+  selectors: {
+    '[data-dragging] > &': { cursor: 'grabbing' },
+    '&:focus-visible': { outline: `2px solid ${vars.$color.stroke.neutralContrast}` },
+  },
 });
 
 // Stands in for a photo: a text block, or a recipe without one.
@@ -135,13 +132,25 @@ export const textMark = style([
   },
 ]);
 
-// The size and removing, after what a block holds.
-export const blockTools = style({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: vars.$dimension.x3,
+// Taking a block off the page: a bare icon in the row's top corner, the whole square tappable.
+export const remove = style({
+  display: 'grid',
+  placeItems: 'center',
+  alignSelf: 'start',
+  width: vars.$dimension.x10,
+  height: vars.$dimension.x10,
+  marginTop: `calc(${vars.$dimension.x2} * -1)`,
+  padding: 0,
+  border: 0,
+  borderRadius: vars.$radius.r1,
+  background: 'none',
+  color: vars.$color.fg.neutralMuted,
+  fontSize: vars.$dimension.x5,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': { color: vars.$color.fg.neutral },
+    '&:focus-visible': { outline: `2px solid ${vars.$color.stroke.neutralContrast}` },
+  },
 });
 
 export const addBar = style({ display: 'flex', flexWrap: 'wrap', gap: vars.$dimension.x2 });
@@ -159,6 +168,3 @@ export const importRow = style({
   alignItems: 'center',
   columnGap: vars.$dimension.x3,
 });
-
-// Moving a recipe, one button over the other at the row's end.
-export const recipeArrows = style({ display: 'grid', gap: vars.$dimension.x1 });

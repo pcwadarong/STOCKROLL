@@ -10,8 +10,8 @@ const SHIFT = 'transform 200ms cubic-bezier(0.165, 0.84, 0.44, 1)';
  * over and the list redraws in it. Moving happens through `transform` on the rows themselves, so
  * a drag does not re-render the list.
  *
- * Dragging is for pointers only. Give each row buttons that move it too, for the keyboard and
- * for screen readers.
+ * Dragging is for pointers only. Make the handle a button that moves its row with the arrow
+ * keys too, for the keyboard and for screen readers.
  * @param onMove called once on release with the row's old and new index, when they differ
  * @returns the `onPointerDown` handler for a row's handle. The handle sits inside an `li`, and
  *   every row of the list is one.
