@@ -272,6 +272,21 @@ export const moveInOrder = (shown: readonly string[], id: string, step: -1 | 1) 
 };
 
 /**
+ * Moves one item to a new place and returns the full order to store, as after a drag.
+ * @param shown ids in the order they are shown now
+ * @param from index the item is at
+ * @param to index it should end up at
+ * @returns the new order, or the same one when either index is out of range
+ */
+export const moveToIndex = (shown: readonly string[], from: number, to: number) => {
+  const id = shown[from];
+  if (id === undefined || to < 0 || to >= shown.length) return [...shown];
+  const next = shown.filter((_, at) => at !== from);
+  next.splice(to, 0, id);
+  return next;
+};
+
+/**
  * Adds an id to a list or takes it out.
  * @param ids the current list
  * @param id the id to switch

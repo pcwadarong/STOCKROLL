@@ -3,6 +3,7 @@ export {
   DEFAULT_PROFILE_STYLE,
   inProfileOrder,
   moveInOrder,
+  moveToIndex,
   parseProfileStyle,
   PROFILE_ACCENT_SWATCHES,
   PROFILE_BACKGROUND_SWATCHES,

@@ -4,6 +4,7 @@ import {
   cleanInstagram,
   inProfileOrder,
   moveInOrder,
+  moveToIndex,
   PROFILE_ACCENT_SWATCHES,
   PROFILE_BACKGROUND_SWATCHES,
   PROFILE_LIMITS,
@@ -21,6 +22,7 @@ import { RecordsGate } from '@/features/auth';
 import { Button } from '@/shared/ui/Button';
 import { Control, SwatchRow } from '@/shared/ui/Control';
 import { controls } from '@/shared/ui/Control.css';
+import { dragToReorder } from '@/shared/ui/drag-reorder';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Segments } from '@/shared/ui/Options';
 import { useFoldedStage } from '@/shared/ui/use-folded-stage';
@@ -220,6 +222,7 @@ const PhotoFields = ({
 }) => {
   const ordered = inProfileOrder(photos, style.photoOrder);
   const ids = ordered.map(recipe => recipe.id);
+  const startDrag = dragToReorder((from, to) => update({ photoOrder: moveToIndex(ids, from, to) }));
   return (
     <fieldset className={bench.group}>
       <legend className={bench.legend}>Photos</legend>
@@ -241,6 +244,9 @@ const PhotoFields = ({
             const onWall = !style.hiddenPhotos.includes(recipe.id);
             return (
               <li key={recipe.id} className={`${css.recipe} ${css.photoRow}`}>
+                <span className={css.grip} aria-hidden onPointerDown={startDrag}>
+                  ⠿
+                </span>
                 <img
                   className={onWall ? css.photoThumb : `${css.photoThumb} ${css.photoOff}`}
                   src={recipe.photoUrl}
@@ -297,6 +303,7 @@ const RecipeFields = ({
   recipes: readonly ProfileRecipe[];
 }) => {
   const ids = recipes.map(recipe => recipe.id);
+  const startDrag = dragToReorder((from, to) => update({ order: moveToIndex(ids, from, to) }));
   return (
     <fieldset className={bench.group}>
       <legend className={bench.legend}>Recipes</legend>
@@ -306,48 +313,53 @@ const RecipeFields = ({
           const shown = !style.hidden.includes(recipe.id);
           const settings = style.shownSettings.includes(recipe.id);
           return (
-            <li key={recipe.id} className={css.recipe}>
-              <span className={css.recipeHead}>
-                <span className={css.recipeNumber}>{String(index + 1).padStart(2, '0')}</span>
-                <span className={css.recipeName}>{recipe.name}</span>
-                <span className={css.recipeLook}>{recipe.look}</span>
+            <li key={recipe.id} className={`${css.recipe} ${css.recipeRow}`}>
+              <span className={css.grip} aria-hidden onPointerDown={startDrag}>
+                ⠿
               </span>
-              <span className={css.recipeTools}>
-                <Button
-                  size="small"
-                  aria-label={`Move ${recipe.name} up`}
-                  disabled={index === 0}
-                  onClick={() => update({ order: moveInOrder(ids, recipe.id, -1) })}
-                >
-                  ↑
-                </Button>
-                <Button
-                  size="small"
-                  aria-label={`Move ${recipe.name} down`}
-                  disabled={index === recipes.length - 1}
-                  onClick={() => update({ order: moveInOrder(ids, recipe.id, 1) })}
-                >
-                  ↓
-                </Button>
-                <Button
-                  size="small"
-                  pressed={shown}
-                  aria-label={`Show ${recipe.name} on the profile`}
-                  onClick={() => update({ hidden: switchId(style.hidden, recipe.id, shown) })}
-                >
-                  On profile
-                </Button>
-                <Button
-                  size="small"
-                  pressed={shown && settings}
-                  disabled={!shown || recipe.lines.length === 0}
-                  aria-label={`Show the settings of ${recipe.name}`}
-                  onClick={() =>
-                    update({ shownSettings: switchId(style.shownSettings, recipe.id, !settings) })
-                  }
-                >
-                  Settings
-                </Button>
+              <span className={css.photoBody}>
+                <span className={css.recipeHead}>
+                  <span className={css.recipeNumber}>{String(index + 1).padStart(2, '0')}</span>
+                  <span className={css.recipeName}>{recipe.name}</span>
+                  <span className={css.recipeLook}>{recipe.look}</span>
+                </span>
+                <span className={css.recipeTools}>
+                  <Button
+                    size="small"
+                    aria-label={`Move ${recipe.name} up`}
+                    disabled={index === 0}
+                    onClick={() => update({ order: moveInOrder(ids, recipe.id, -1) })}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    size="small"
+                    aria-label={`Move ${recipe.name} down`}
+                    disabled={index === recipes.length - 1}
+                    onClick={() => update({ order: moveInOrder(ids, recipe.id, 1) })}
+                  >
+                    ↓
+                  </Button>
+                  <Button
+                    size="small"
+                    pressed={shown}
+                    aria-label={`Show ${recipe.name} on the profile`}
+                    onClick={() => update({ hidden: switchId(style.hidden, recipe.id, shown) })}
+                  >
+                    On profile
+                  </Button>
+                  <Button
+                    size="small"
+                    pressed={shown && settings}
+                    disabled={!shown || recipe.lines.length === 0}
+                    aria-label={`Show the settings of ${recipe.name}`}
+                    onClick={() =>
+                      update({ shownSettings: switchId(style.shownSettings, recipe.id, !settings) })
+                    }
+                  >
+                    Settings
+                  </Button>
+                </span>
               </span>
             </li>
           );

@@ -5,6 +5,7 @@ import {
   DEFAULT_PROFILE_STYLE,
   inProfileOrder,
   moveInOrder,
+  moveToIndex,
   parseProfileStyle,
   PROFILE_LIMITS,
   profileColors,
@@ -138,5 +139,19 @@ describe('wallPhotos', () => {
   it('when a photo is left off, it must skip it and keep the rest in order', () => {
     const style = { photoOrder: ['c'], hiddenPhotos: ['a'] };
     expect(wallPhotos(photos, style).map(photo => photo.id)).toEqual(['c', 'b']);
+  });
+});
+
+describe('moveToIndex', () => {
+  it('when an item is dragged down, it must land at the new place and the rest close up', () => {
+    expect(moveToIndex(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  it('when an item is dragged up, it must land before the item that was there', () => {
+    expect(moveToIndex(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['a', 'd', 'b', 'c']);
+  });
+
+  it('when an index is out of range, it must leave the order as it is', () => {
+    expect(moveToIndex(['a', 'b'], 0, 5)).toEqual(['a', 'b']);
   });
 });

@@ -56,6 +56,16 @@ export const recipes = style({ display: 'grid', margin: 0, padding: 0, listStyle
 
 export const recipe = style({
   display: 'grid',
+  position: 'relative',
+  background: vars.$color.bg.layerDefault,
+  selectors: {
+    // Lifted over its neighbors while it follows the pointer.
+    '&[data-dragging]': {
+      zIndex: 1,
+      borderBottomColor: 'transparent',
+      outline: `1px solid ${vars.$color.stroke.neutralWeak}`,
+    },
+  },
   gap: vars.$dimension.x2,
   paddingBlock: vars.$dimension.x3,
   borderBottom: `1px solid ${vars.$color.stroke.neutralSubtle}`,
@@ -78,7 +88,7 @@ export const recipeTools = style({ display: 'flex', flexWrap: 'wrap', gap: vars.
 
 // A photo row: the photo small on the left, its recipe and tools beside it.
 export const photoRow = style({
-  gridTemplateColumns: '3.5rem minmax(0, 1fr)',
+  gridTemplateColumns: 'auto 3.5rem minmax(0, 1fr)',
   alignItems: 'center',
   columnGap: vars.$dimension.x3,
 });
@@ -96,3 +106,24 @@ export const photoThumb = style({
 export const photoOff = style({ opacity: 0.35 });
 
 export const photoBody = style({ display: 'grid', gap: vars.$dimension.x2, minWidth: 0 });
+
+export const recipeRow = style({
+  gridTemplateColumns: 'auto minmax(0, 1fr)',
+  alignItems: 'center',
+  columnGap: vars.$dimension.x2,
+});
+
+// The handle a row is dragged by. Wide enough for a thumb, and it keeps the page from scrolling
+// while it is held.
+export const grip = style({
+  display: 'grid',
+  placeItems: 'center',
+  alignSelf: 'stretch',
+  minWidth: vars.$dimension.x10,
+  color: vars.$color.fg.neutralSubtle,
+  cursor: 'grab',
+  touchAction: 'none',
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
+  selectors: { '[data-dragging] > &': { cursor: 'grabbing' } },
+});
