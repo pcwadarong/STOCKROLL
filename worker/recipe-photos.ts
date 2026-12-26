@@ -86,7 +86,8 @@ const takeOut = async (
   try {
     await photos.delete(removed.map(path => keyOf(userId, path)));
   } catch (error) {
-    // Only the row knows the files' names. Photos added or moved meanwhile stay as they are.
+    // Only the row knows the files' names. Photos added or moved meanwhile stay as they are, so
+    // this can go past MAX_PHOTOS; one photo too many beats a file nothing points at.
     await changePaths(db, userId, recipeId, paths =>
       removed.reduce<readonly string[]>((list, path) => {
         if (list.includes(path)) return list;

@@ -91,7 +91,9 @@ export const RecipePhotos = ({ recipe, onChanged }: RecipePhotosProps) => {
       .then(() => moveRecipePhotos(recipe.id, next))
       .then(onChanged)
       .catch(() => {
-        setError('Could not move the photo. Reload to see the order that was saved.');
+        // A later move sends the whole order again, so only the last one's outcome is news.
+        if (turn === latest.current)
+          setError('Could not move the photo. Reload to see the order that was saved.');
         return onChanged().catch(() => {});
       })
       .finally(() => {
@@ -214,8 +216,9 @@ export const RecipePhotos = ({ recipe, onChanged }: RecipePhotosProps) => {
         <span className={css.note}>
           {paths.length === 0
             ? `Up to ${RECIPE_PHOTO_LIMIT}. Shrunk and stripped of location data before upload. Only you can see them.`
-            : room === 0
-              ? `${RECIPE_PHOTO_LIMIT} of ${RECIPE_PHOTO_LIMIT}. Remove one to add another.`
+            : room <= 0
+              ? // A failed removal can put a photo back past the limit; it still counts as full.
+                `${paths.length} of ${RECIPE_PHOTO_LIMIT}. Remove one to add another.`
               : `${paths.length} of ${RECIPE_PHOTO_LIMIT}`}
         </span>
       </div>
