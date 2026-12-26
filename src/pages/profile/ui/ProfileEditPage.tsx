@@ -28,6 +28,7 @@ import { Segments } from '@/shared/ui/Options';
 import { useFoldedStage } from '@/shared/ui/use-folded-stage';
 import * as bench from '@/shared/ui/workbench.css';
 import { AppBar } from '@/widgets/app-bar';
+import { Checkbox } from 'seed-design/ui/checkbox';
 import { TextField, TextFieldInput } from 'seed-design/ui/text-field';
 
 import { type ProfileRecipe, useProfileRecipes } from '../model/use-profile-recipes';
@@ -270,34 +271,32 @@ const PhotoFields = ({
                 />
                 <span className={css.photoBody}>
                   <span className={css.recipeName}>{recipe.name}</span>
-                  <span className={css.recipeTools}>
-                    <Button
-                      size="small"
-                      aria-label={`Move the photo of ${recipe.name} up`}
-                      disabled={index === 0}
-                      onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, -1) })}
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      size="small"
-                      aria-label={`Move the photo of ${recipe.name} down`}
-                      disabled={index === ordered.length - 1}
-                      onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, 1) })}
-                    >
-                      ↓
-                    </Button>
-                    <Button
-                      size="small"
-                      pressed={onWall}
-                      aria-label={`Show the photo of ${recipe.name} on the wall`}
-                      onClick={() =>
-                        update({ hiddenPhotos: switchId(style.hiddenPhotos, recipe.id, onWall) })
-                      }
-                    >
-                      On wall
-                    </Button>
-                  </span>
+                  <Checkbox
+                    label="On wall"
+                    checked={onWall}
+                    onCheckedChange={on =>
+                      update({ hiddenPhotos: switchId(style.hiddenPhotos, recipe.id, !on) })
+                    }
+                    inputProps={{ 'aria-label': `${recipe.name} on wall` }}
+                  />
+                </span>
+                <span className={css.recipeArrows}>
+                  <Button
+                    size="small"
+                    aria-label={`Move the photo of ${recipe.name} up`}
+                    disabled={index === 0}
+                    onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, -1) })}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    size="small"
+                    aria-label={`Move the photo of ${recipe.name} down`}
+                    disabled={index === ordered.length - 1}
+                    onClick={() => update({ photoOrder: moveInOrder(ids, recipe.id, 1) })}
+                  >
+                    ↓
+                  </Button>
                 </span>
               </li>
             );
@@ -338,43 +337,43 @@ const RecipeFields = ({
                   <span className={css.recipeName}>{recipe.name}</span>
                   <span className={css.recipeLook}>{recipe.look}</span>
                 </span>
-                <span className={css.recipeTools}>
-                  <Button
-                    size="small"
-                    aria-label={`Move ${recipe.name} up`}
-                    disabled={index === 0}
-                    onClick={() => update({ order: moveInOrder(ids, recipe.id, -1) })}
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    size="small"
-                    aria-label={`Move ${recipe.name} down`}
-                    disabled={index === recipes.length - 1}
-                    onClick={() => update({ order: moveInOrder(ids, recipe.id, 1) })}
-                  >
-                    ↓
-                  </Button>
-                  <Button
-                    size="small"
-                    pressed={shown}
-                    aria-label={`Show ${recipe.name} on the profile`}
-                    onClick={() => update({ hidden: switchId(style.hidden, recipe.id, shown) })}
-                  >
-                    On profile
-                  </Button>
-                  <Button
-                    size="small"
-                    pressed={shown && settings}
-                    disabled={!shown || recipe.lines.length === 0}
-                    aria-label={`Show the settings of ${recipe.name}`}
-                    onClick={() =>
-                      update({ shownSettings: switchId(style.shownSettings, recipe.id, !settings) })
+                <span className={css.recipeChecks}>
+                  <Checkbox
+                    label="On profile"
+                    checked={shown}
+                    onCheckedChange={on =>
+                      update({ hidden: switchId(style.hidden, recipe.id, !on) })
                     }
-                  >
-                    Settings
-                  </Button>
+                    inputProps={{ 'aria-label': `${recipe.name} on profile` }}
+                  />
+                  <Checkbox
+                    label="Show settings"
+                    checked={shown && settings}
+                    disabled={!shown || recipe.lines.length === 0}
+                    onCheckedChange={on =>
+                      update({ shownSettings: switchId(style.shownSettings, recipe.id, on) })
+                    }
+                    inputProps={{ 'aria-label': `Show settings of ${recipe.name}` }}
+                  />
                 </span>
+              </span>
+              <span className={css.recipeArrows}>
+                <Button
+                  size="small"
+                  aria-label={`Move ${recipe.name} up`}
+                  disabled={index === 0}
+                  onClick={() => update({ order: moveInOrder(ids, recipe.id, -1) })}
+                >
+                  ↑
+                </Button>
+                <Button
+                  size="small"
+                  aria-label={`Move ${recipe.name} down`}
+                  disabled={index === recipes.length - 1}
+                  onClick={() => update({ order: moveInOrder(ids, recipe.id, 1) })}
+                >
+                  ↓
+                </Button>
               </span>
             </li>
           );

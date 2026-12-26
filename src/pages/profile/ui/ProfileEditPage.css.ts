@@ -73,6 +73,7 @@ export const recipe = style({
 
 export const recipeHead = style({
   display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'baseline',
   gap: vars.$dimension.x2,
   minWidth: 0,
@@ -84,11 +85,9 @@ export const recipeName = style({ fontWeight: vars.$fontWeight.bold, overflowWra
 
 export const recipeLook = style([labelText, { color: vars.$color.fg.neutralSubtle }]);
 
-export const recipeTools = style({ display: 'flex', flexWrap: 'wrap', gap: vars.$dimension.x2 });
-
 // A photo row: the photo small on the left, its recipe and tools beside it.
 export const photoRow = style({
-  gridTemplateColumns: 'auto 3.5rem minmax(0, 1fr)',
+  gridTemplateColumns: 'auto 3.5rem minmax(0, 1fr) auto',
   alignItems: 'center',
   columnGap: vars.$dimension.x3,
 });
@@ -108,7 +107,7 @@ export const photoOff = style({ opacity: 0.35 });
 export const photoBody = style({ display: 'grid', gap: vars.$dimension.x2, minWidth: 0 });
 
 export const recipeRow = style({
-  gridTemplateColumns: 'auto minmax(0, 1fr)',
+  gridTemplateColumns: 'auto minmax(0, 1fr) auto',
   alignItems: 'center',
   columnGap: vars.$dimension.x2,
 });
@@ -127,3 +126,15 @@ export const grip = style({
   WebkitUserSelect: 'none',
   selectors: { '[data-dragging] > &': { cursor: 'grabbing' } },
 });
+
+// What a recipe shows, on a line of its own so the two choices read together.
+export const recipeChecks = style({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: vars.$dimension.x2,
+  columnGap: vars.$dimension.x5,
+});
+
+// Moving a recipe, one button over the other at the row's end.
+export const recipeArrows = style({ display: 'grid', gap: vars.$dimension.x1 });
