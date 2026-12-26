@@ -4,6 +4,7 @@ export type ProfileType = 'poster' | 'plain';
 export type ProfileOpening = 'name' | 'photo';
 export type ProfileLineSize = 's' | 'm' | 'l';
 export type ProfileSpacing = 'tight' | 'wide';
+// 'stagger' now means rows of one height; the stored value stays so saved profiles keep working.
 export type ProfilePhotos = 'stagger' | 'single';
 export type ProfileMenu = 'list' | 'swipe';
 
@@ -78,7 +79,7 @@ export const PROFILE_SPACINGS = [
 ] as const satisfies readonly { value: ProfileSpacing; label: string }[];
 
 export const PROFILE_PHOTO_LAYOUTS = [
-  { value: 'stagger', label: 'Staggered' },
+  { value: 'stagger', label: 'Rows' },
   { value: 'single', label: 'One column' },
 ] as const satisfies readonly { value: ProfilePhotos; label: string }[];
 

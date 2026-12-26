@@ -243,7 +243,7 @@ const PhotoFields = ({
     <fieldset className={bench.group}>
       <legend className={bench.legend}>Photos</legend>
       <div className={controls}>
-        <Control label="Layout" hint="Panoramas run across the full width.">
+        <Control label="Layout" hint="Photos keep their shape. Each row fills the width.">
           <Segments
             label="Photo layout"
             value={style.photos}

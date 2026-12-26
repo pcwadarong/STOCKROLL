@@ -4,9 +4,9 @@ import {
   profileColors,
   type ProfileStyle,
   UNKNOWN_RATIO,
-  type WallBlock,
-  wallBlocks,
   wallPhotos,
+  type WallRow,
+  wallRows,
 } from '@/entities/profile';
 import { formatRecipeText } from '@/entities/recipe';
 
@@ -14,10 +14,10 @@ import type { ProfileRecipe } from '../model/use-profile-recipes';
 
 import * as css from './ProfileView.css';
 
-/** Photos above the middle line. Two rows of the two-column wall. */
-const PHOTOS_BEFORE_LINE = 4;
+/** Rows of photos above the middle line. */
+const ROWS_BEFORE_LINE = 2;
 
-/** From this width the wall has three columns instead of two. Matches the stylesheet's `WIDE`. */
+/** From this width a row aims at three portraits instead of two. Matches the stylesheet's `WIDE`. */
 const WIDE_PX = 640;
 
 const LINE_SCALE = { s: 0.6, m: 1, l: 1.45 } as const;
@@ -49,9 +49,13 @@ const Photo = ({
   index: number;
   onRatio: (id: string, ratio: number) => void;
 }) => (
-  <figure className={`${css.figure} ${css.fadeIn}`} style={{ animationDelay: `${index * 30}ms` }}>
+  <figure
+    className={`${css.figure} ${css.fadeIn}`}
+    style={{ animationDelay: `${index * 30}ms`, flexGrow: item.ratio }}
+  >
     <img
       className={css.photo}
+      style={{ aspectRatio: item.ratio }}
       src={item.recipe.photoUrl}
       alt={`Shot with ${item.recipe.name}`}
       loading="lazy"
@@ -64,38 +68,23 @@ const Photo = ({
   </figure>
 );
 
-const Blocks = ({
-  blocks,
-  columns,
+const Rows = ({
+  rows,
   onRatio,
 }: {
-  blocks: WallBlock<WallItem>[];
-  columns: number;
+  rows: WallRow<WallItem>[];
   onRatio: (id: string, ratio: number) => void;
 }) => {
   let shown = 0;
-  return blocks.map(block => {
-    if (block.kind === 'wide') {
-      shown += 1;
-      return <Photo key={block.photo.id} item={block.photo} index={shown} onRatio={onRatio} />;
-    }
-    return (
-      <div
-        key={block.columns.flat()[0]?.id}
-        className={css.columns}
-        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-      >
-        {block.columns.map((column, at) => (
-          <div key={at} className={css.column}>
-            {column.map(item => {
-              shown += 1;
-              return <Photo key={item.id} item={item} index={shown} onRatio={onRatio} />;
-            })}
-          </div>
-        ))}
-      </div>
-    );
-  });
+  return rows.map(row => (
+    <div key={row.photos[0]?.id} className={css.wallRow}>
+      {row.photos.map(item => {
+        shown += 1;
+        return <Photo key={item.id} item={item} index={shown} onRatio={onRatio} />;
+      })}
+      {row.spare > 0 && <span aria-hidden style={{ flexGrow: row.spare }} />}
+    </div>
+  ));
 };
 
 type ProfileViewProps = {
@@ -137,7 +126,7 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
   const visible = recipes.filter(recipe => !style.hidden.includes(recipe.id));
   const picked = visible.find(recipe => recipe.id === pickedId);
   const name = style.name.trim() || fallbackName;
-  const columns = style.photos === 'single' ? 1 : width >= WIDE_PX ? 3 : 2;
+  const perRow = style.photos === 'single' ? 1 : width >= WIDE_PX ? 3 : 2;
 
   const withPhoto = visible.filter(recipe => recipe.photoUrl);
   const onWall = wallPhotos(withPhoto, style);
@@ -158,11 +147,12 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
 
   const ownPhotos = picked && onWall.includes(picked) ? [toItem(picked)] : [];
   const others = onWall.filter(recipe => recipe.id !== picked?.id).map(toItem);
-  // Only a middle line parts the wall: each part starts its columns over, which would leave a gap
-  // with nothing in it.
-  const split = style.middle.trim() ? PHOTOS_BEFORE_LINE : others.length;
-  const before = picked ? [] : others.slice(0, split);
-  const after = picked ? others : others.slice(split);
+  // The wall is broken into rows once and the middle line goes between two of them, so it never
+  // forces a short run of photos into an odd row.
+  const otherRows = wallRows(others, perRow);
+  const split = style.middle.trim() ? ROWS_BEFORE_LINE : otherRows.length;
+  const before = picked ? [] : otherRows.slice(0, split);
+  const after = picked ? otherRows : otherRows.slice(split);
 
   const lineClass = css.line[style.lineType];
   const shared = picked && style.shownSettings.includes(picked.id) && picked.lines.length > 0;
@@ -300,13 +290,13 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
 
         {picked && ownPhotos.length > 0 && (
           <section className={css.wall} aria-label={`Shot with ${picked.name}`} key={picked.id}>
-            <Blocks blocks={wallBlocks(ownPhotos, columns)} columns={columns} onRatio={onRatio} />
+            <Rows rows={wallRows(ownPhotos, perRow)} onRatio={onRatio} />
           </section>
         )}
 
         {before.length > 0 && (
           <section className={css.wall} aria-label="Photos">
-            <Blocks blocks={wallBlocks(before, columns)} columns={columns} onRatio={onRatio} />
+            <Rows rows={before} onRatio={onRatio} />
           </section>
         )}
 
@@ -315,7 +305,7 @@ export const ProfileView = ({ style, recipes, fallbackName }: ProfileViewProps) 
         {after.length > 0 && (
           <section className={css.wall} aria-label={picked ? 'Other photos' : 'More photos'}>
             {picked && <h2 className={css.wallTitle}>Other photos</h2>}
-            <Blocks blocks={wallBlocks(after, columns)} columns={columns} onRatio={onRatio} />
+            <Rows rows={after} onRatio={onRatio} />
           </section>
         )}
 

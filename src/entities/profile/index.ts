@@ -20,9 +20,9 @@ export {
   wallPhotos,
 } from './model/profile-style';
 export {
+  MAX_ROW_STRETCH,
   UNKNOWN_RATIO,
-  type WallBlock,
-  wallBlocks,
   type WallPhoto,
-  WIDE_RATIO,
+  type WallRow,
+  wallRows,
 } from './model/profile-wall';

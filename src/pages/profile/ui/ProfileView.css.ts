@@ -314,24 +314,22 @@ export const wall = style({ display: 'grid', gap });
 
 export const wallTitle = style([labelText, { margin: 0, color: faint(70) }]);
 
-export const columns = style({ display: 'grid', alignItems: 'start', gap });
+// Each photo grows by its ratio from nothing, so the photos in a row end up one height.
+export const wallRow = style({ display: 'flex', alignItems: 'flex-start', gap });
 
-export const column = style({
+export const figure = style({
   display: 'grid',
-  gap,
-  selectors: {
-    // Every other column starts lower, so the photos do not line up in rows.
-    [`${columns} > &:nth-child(even)`]: { marginTop: vars.$dimension.x12 },
-    [`${columns} > &:nth-child(3)`]: { marginTop: vars.$dimension.x6 },
-  },
+  flex: '1 1 0',
+  minWidth: 0,
+  gap: vars.$dimension.x1_5,
+  margin: 0,
 });
-
-export const figure = style({ display: 'grid', gap: vars.$dimension.x1_5, margin: 0 });
 
 export const photo = style({
   display: 'block',
   width: '100%',
   height: 'auto',
+  objectFit: 'cover',
   background: faint(12),
 });
 

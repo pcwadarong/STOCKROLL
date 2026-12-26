@@ -1,54 +1,56 @@
 import { describe, expect, it } from 'vitest';
 
-import { wallBlocks } from './profile-wall';
+import { MAX_ROW_STRETCH, UNKNOWN_RATIO, wallRows } from './profile-wall';
 
 const photo = (id: string, ratio = 0.8) => ({ id, ratio });
-const ids = (blocks: ReturnType<typeof wallBlocks>) =>
-  blocks.map(block =>
-    block.kind === 'wide'
-      ? `wide:${block.photo.id}`
-      : block.columns.map(c => c.map(p => p.id).join('')).join('|'),
-  );
+const ids = (rows: ReturnType<typeof wallRows>) =>
+  rows.map(row => row.photos.map(p => p.id).join(''));
 
-describe('wallBlocks', () => {
-  it('when every photo is ordinary, it must set them all in one run of columns', () => {
-    expect(
-      ids(
-        wallBlocks(
-          ['a', 'b', 'c', 'd'].map(id => photo(id)),
-          2,
-        ),
-      ),
-    ).toEqual(['ac|bd']);
-  });
-
-  it('when a photo is taller, it must send the next one to the shorter column', () => {
-    const blocks = wallBlocks([photo('a', 0.3), photo('b'), photo('c'), photo('d')], 2);
-    expect(ids(blocks)).toEqual(['a|bcd']);
-  });
-
-  it('when photos are very tall, it must still tell which column is shorter', () => {
-    const blocks = wallBlocks([photo('a', 0.05), photo('b', 0.1), photo('c')], 2);
-    expect(ids(blocks)).toEqual(['a|bc']);
-  });
-
-  it('when a panorama comes before two rows are filled, it must wait until they are', () => {
-    const blocks = wallBlocks(
-      [photo('a'), photo('p', 3), photo('b'), photo('c'), photo('d'), photo('e')],
+describe('wallRows', () => {
+  it('when every photo is a portrait, it must put the aimed number in each row', () => {
+    const rows = wallRows(
+      ['a', 'b', 'c', 'd'].map(id => photo(id)),
       2,
     );
-    expect(ids(blocks)).toEqual(['ac|bd', 'wide:p', 'e|']);
+    expect(ids(rows)).toEqual(['ab', 'cd']);
+    expect(rows.every(row => row.spare === 0)).toBe(true);
   });
 
-  it('when a panorama is still waiting at the end, it must close the wall', () => {
-    expect(ids(wallBlocks([photo('p', 3), photo('a')], 2))).toEqual(['a|', 'wide:p']);
+  it('when photos are set in rows, it must keep their order', () => {
+    const rows = wallRows(
+      ['a', 'b', 'c', 'd', 'e', 'f'].map(id => photo(id, 1.5)),
+      3,
+    );
+    expect(ids(rows).join('')).toBe('abcdef');
   });
 
-  it('when photos are in one column, it must place a panorama where it comes', () => {
-    expect(ids(wallBlocks([photo('a'), photo('p', 3), photo('b')], 1))).toEqual([
-      'a',
-      'wide:p',
-      'b',
-    ]);
+  it('when an odd photo would be left alone at the end, it must share a row instead', () => {
+    const rows = wallRows(
+      ['a', 'b', 'c', 'd', 'e'].map(id => photo(id)),
+      2,
+    );
+    expect(rows.at(-1)!.photos.length).toBeGreaterThan(1);
+  });
+
+  it('when a panorama is wide enough alone, it must take a row of its own', () => {
+    const rows = wallRows([photo('a'), photo('b'), photo('p', 3), photo('c'), photo('d')], 2);
+    expect(ids(rows)).toEqual(['ab', 'p', 'cd']);
+  });
+
+  it('when one portrait is the only photo, it must stop short of the full width', () => {
+    const [row] = wallRows([photo('a')], 2);
+    expect(row!.spare).toBeCloseTo((2 * UNKNOWN_RATIO) / MAX_ROW_STRETCH - 0.8);
+  });
+
+  it('when photos are in one column, it must give each photo its own row', () => {
+    expect(ids(wallRows([photo('a'), photo('p', 3), photo('b', 1.5)], 1))).toEqual(['a', 'p', 'b']);
+  });
+
+  it('when a ratio is not known, it must treat the photo as a portrait', () => {
+    expect(ids(wallRows([photo('a', 0), photo('b', 0)], 2))).toEqual(['ab']);
+  });
+
+  it('when there are no photos, it must return no rows', () => {
+    expect(wallRows([], 3)).toEqual([]);
   });
 });
